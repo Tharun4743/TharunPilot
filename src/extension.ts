@@ -291,6 +291,24 @@ export function activate(context: vscode.ExtensionContext) {
       const repo = gitExt?.getAPI(1)?.repositories?.[0];
       if (repo) repo.inputBox.value = reply.replace(/^```[\s\S]*?\n|```$/g, '').trim();
     }),
+    vscode.commands.registerCommand('tharun.ask', async () => {
+      const apiKey = await context.secrets.get(SECRET_KEY);
+      if (!apiKey) return vscode.window.showWarningMessage('Run "Tharun: Set API Key" first.');
+      const prompt = await vscode.window.showInputBox({ prompt: 'Ask Tharun' });
+      if (!prompt) return;
+      const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const activeFile = vscode.window.activeTextEditor?.document.uri.fsPath;
+      const { reply } = await runAgentTurn({
+        apiKey,
+        model: currentModel,
+        workspaceRoot,
+        activeFile,
+        activeSkills: [],
+        messages: [{ role: 'user', content: prompt }]
+      });
+      const doc = await vscode.workspace.openTextDocument({ language: 'markdown', content: `# Tharun\n\n**Prompt:** ${prompt}\n\n---\n\n${reply}` });
+      await vscode.window.showTextDocument(doc);
+    }),
     vscode.commands.registerCommand('tharun.explainSelection', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
