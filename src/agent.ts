@@ -18,6 +18,8 @@ export interface ToolLog {
   result: string;
 }
 
+export const lastSnapshots = new Map<string, string | null>();
+
 const TOOLS = [
   {
     type: 'function',
@@ -152,6 +154,9 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
     }
     if (name === 'write_file') {
       const target = safePath(workspaceRoot, args.path);
+      if (!lastSnapshots.has(target)) {
+        lastSnapshots.set(target, fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null);
+      }
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, args.content ?? '', 'utf8');
       return `Wrote ${args.path}`;
@@ -160,6 +165,9 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       const target = safePath(workspaceRoot, args.path);
       const current = fs.readFileSync(target, 'utf8');
       if (!current.includes(args.target)) return `Target not found in ${args.path}`;
+      if (!lastSnapshots.has(target)) {
+        lastSnapshots.set(target, current);
+      }
       fs.writeFileSync(target, current.replace(args.target, args.replacement), 'utf8');
       return `Edited ${args.path}`;
     }
