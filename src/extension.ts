@@ -783,6 +783,7 @@ function getWebviewHtml(): string {
     document.getElementById('status-hint').textContent = 'NVIDIA NIM • ' + reqTimestamps.length + '/40 RPM';
   }
   setInterval(updateRpm, 5000);
+  updateRpm();
 
   function send() {
     let text = inputEl.value.trim();
