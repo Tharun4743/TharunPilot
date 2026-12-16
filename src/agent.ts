@@ -19,6 +19,8 @@ export interface ToolLog {
   result: string;
 }
 
+export const lastSnapshots = new Map<string, string | null>();
+
 const TOOLS = [
   {
     type: 'function',
@@ -223,7 +225,9 @@ export async function runAgentTurn(params: {
   activeFile?: string;
   activeSkills: AntigravitySkill[];
   messages: ChatMessage[];
+  temperature?: number;
   signal?: AbortSignal;
+  confirmTool?: (name: string, args: Record<string, any>) => Promise<boolean>;
   onToken?: (chunk: string) => void;
   onToolCall?: (log: ToolLog) => void;
 }): Promise<{ reply: string; toolLogs: ToolLog[] }> {
