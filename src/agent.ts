@@ -179,13 +179,26 @@ export async function runAgentTurn(params: {
     ? `\n\n# Active Antigravity Skills\n${params.activeSkills.map((s) => `## Skill: ${s.name}\n${s.content}`).join('\n\n')}`
     : '';
 
+  let projectRules = '';
+  if (params.workspaceRoot) {
+    for (const ruleFile of ['.tkagentrules', '.cursorrules']) {
+      const rulePath = path.join(params.workspaceRoot, ruleFile);
+      if (fs.existsSync(rulePath)) {
+        try {
+          projectRules = `\n\n# Project Rules (${ruleFile})\n${fs.readFileSync(rulePath, 'utf8').slice(0, 4000)}`;
+          break;
+        } catch {}
+      }
+    }
+  }
+
   const workspaceInfo = params.workspaceRoot
     ? `Workspace root: ${params.workspaceRoot}\nUse your tools (list_files, read_file, write_file, edit_file, run_command) to inspect and modify the workspace directly.`
     : `No workspace folder is currently open. Answer questions directly without calling workspace file/command tools.`;
 
   const systemPrompt = `You are an expert AI coding agent inside VS Code / Antigravity, powered by NVIDIA NIM.
 ${workspaceInfo}
-${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${skillsSection}`;
+${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${projectRules}${skillsSection}`;
 
   const convo: ChatMessage[] = [{ role: 'system', content: systemPrompt }, ...params.messages];
   const toolLogs: ToolLog[] = [];
