@@ -19,21 +19,7 @@ export interface ToolLog {
   result: string;
 }
 
-export const lastSnapshots = new Map<string, string | null>();
-
 const TOOLS = [
-  {
-    type: 'function',
-    function: {
-      name: 'delete_file',
-      description: 'Delete a file in the workspace.',
-      parameters: {
-        type: 'object',
-        properties: { path: { type: 'string' } },
-        required: ['path']
-      }
-    }
-  },
   {
     type: 'function',
     function: {
@@ -85,20 +71,6 @@ const TOOLS = [
           replacement: { type: 'string' }
         },
         required: ['path', 'target', 'replacement']
-      }
-    }
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'find_by_name',
-      description: 'Find files in the workspace matching a filename substring or extension.',
-      parameters: {
-        type: 'object',
-        properties: {
-          pattern: { type: 'string', description: 'Filename substring or extension (e.g. .ts, package.json)' }
-        },
-        required: ['pattern']
       }
     }
   },
@@ -171,14 +143,6 @@ function runShell(cmd: string, cwd: string): Promise<string> {
 
 async function executeTool(name: string, args: any, workspaceRoot: string): Promise<string> {
   try {
-    if (name === 'delete_file') {
-      const target = safePath(workspaceRoot, args.path);
-      if (fs.existsSync(target) && !lastSnapshots.has(target)) {
-        lastSnapshots.set(target, fs.readFileSync(target, 'utf8'));
-      }
-      fs.rmSync(target, { force: true });
-      return `Deleted ${args.path}`;
-    }
     if (name === 'list_files') {
       const target = safePath(workspaceRoot, args.dir || '');
       const entries = fs.readdirSync(target, { withFileTypes: true })
@@ -187,16 +151,10 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       return JSON.stringify(entries);
     }
     if (name === 'read_file') {
-      if (/\.(env|pem|key|pfx|p12)$/i.test(args.path || '') || /(^|[\\/])\.env/i.test(args.path || '')) {
-        return `Blocked: ${args.path} may contain secrets and cannot be sent to external APIs.`;
-      }
       return fs.readFileSync(safePath(workspaceRoot, args.path), 'utf8');
     }
     if (name === 'write_file') {
       const target = safePath(workspaceRoot, args.path);
-      if (!lastSnapshots.has(target)) {
-        lastSnapshots.set(target, fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null);
-      }
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, args.content ?? '', 'utf8');
       return `Wrote ${args.path}`;
@@ -205,26 +163,8 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       const target = safePath(workspaceRoot, args.path);
       const current = fs.readFileSync(target, 'utf8');
       if (!current.includes(args.target)) return `Target not found in ${args.path}`;
-      if (!lastSnapshots.has(target)) {
-        lastSnapshots.set(target, current);
-      }
       fs.writeFileSync(target, current.replace(args.target, args.replacement), 'utf8');
       return `Edited ${args.path}`;
-    }
-    if (name === 'find_by_name') {
-      const results: string[] = [];
-      const q = String(args.pattern || '').toLowerCase();
-      function walk(dir: string, rel = '') {
-        if (results.length >= 100) return;
-        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-          if (e.name === 'node_modules' || e.name === '.git') continue;
-          const p = rel ? `${rel}/${e.name}` : e.name;
-          if (e.isDirectory()) walk(path.join(dir, e.name), p);
-          else if (e.name.toLowerCase().includes(q)) results.push(p);
-        }
-      }
-      walk(workspaceRoot);
-      return JSON.stringify(results);
     }
     if (name === 'grep_search') {
       const cmd = process.platform === 'win32'
@@ -283,9 +223,7 @@ export async function runAgentTurn(params: {
   activeFile?: string;
   activeSkills: AntigravitySkill[];
   messages: ChatMessage[];
-  temperature?: number;
   signal?: AbortSignal;
-  confirmTool?: (name: string, args: Record<string, any>) => Promise<boolean>;
   onToken?: (chunk: string) => void;
   onToolCall?: (log: ToolLog) => void;
 }): Promise<{ reply: string; toolLogs: ToolLog[] }> {
@@ -301,7 +239,7 @@ export async function runAgentTurn(params: {
         try {
           projectRules = `\n\n# Project Rules (${ruleFile})\n${fs.readFileSync(rulePath, 'utf8').slice(0, 4000)}`;
           break;
-        } catch {}
+        } catch { }
       }
     }
   }
@@ -343,7 +281,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
               model: candidateModel,
               messages: convo,
               ...(params.workspaceRoot ? { tools: TOOLS } : {}),
-              temperature: params.temperature ?? 0.2,
+              temperature: 0.2,
               max_tokens: 4096,
               stream: !params.workspaceRoot && Boolean(params.onToken)
             })
@@ -388,7 +326,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
               fullText += delta;
               params.onToken(delta);
             }
-          } catch {}
+          } catch { }
         }
       }
       return { reply: fullText, toolLogs };
@@ -411,13 +349,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
         fnArgs = JSON.parse(tc.function.arguments || '{}');
       } catch { }
 
-      const isMutating = fnName === 'write_file' || fnName === 'edit_file' || fnName === 'delete_file' || fnName === 'run_command';
-      let result: string;
-      if (isMutating && params.confirmTool && !(await params.confirmTool(fnName, fnArgs))) {
-        result = `User denied ${fnName}.`;
-      } else {
-        result = await executeTool(fnName, fnArgs, params.workspaceRoot || '');
-      }
+      const result = await executeTool(fnName, fnArgs, params.workspaceRoot || '');
       const log: ToolLog = { tool: fnName, args: fnArgs, result: result.slice(0, 400) };
       toolLogs.push(log);
       params.onToolCall?.(log);

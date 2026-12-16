@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import { loadAntigravitySkills, AntigravitySkill } from './skillsLoader';
 import { fetchNvidiaModels, runAgentTurn, ChatMessage, lastSnapshots } from './agent';
 import { registerInlineAutocomplete } from './autocomplete';
+import { registerInlineEdit } from './inlineEdit';
+import { resolveContextMention } from './contextProviders';
 
 const SECRET_KEY = 'nvidiaAgent.apiKey';
 
@@ -168,7 +170,13 @@ export function activate(context: vscode.ExtensionContext) {
           const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
           const activeFile = vscode.window.activeTextEditor?.document.uri.fsPath;
           const activeSkills = skills.filter((s) => selectedSkillNames.has(s.name));
-          chatHistory.push({ role: 'user', content: msg.text });
+          let userText = msg.text;
+          const mentionMatch = userText.match(/@(git|folder|web\s+\S+|file\s+\S+)/);
+          if (mentionMatch) {
+            const resolved = await resolveContextMention(mentionMatch[0], workspaceRoot);
+            if (resolved) userText += `\n\n[Context ${resolved.name}]:\n\`\`\`\n${resolved.text}\n\`\`\``;
+          }
+          chatHistory.push({ role: 'user', content: userText });
 
           activeAbort = new AbortController();
           try {
@@ -228,6 +236,7 @@ export function activate(context: vscode.ExtensionContext) {
     })
   );
   registerInlineAutocomplete(context, () => context.secrets.get(SECRET_KEY));
+  registerInlineEdit(context, () => context.secrets.get(SECRET_KEY), () => currentModel);
 
   context.subscriptions.push(
     vscode.commands.registerCommand('nvidiaAgent.setApiKey', async () => {
