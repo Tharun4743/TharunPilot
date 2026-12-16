@@ -15,6 +15,12 @@ export function activate(context: vscode.ExtensionContext) {
   let activeAbort: AbortController | null = null;
 
   let activeView: vscode.WebviewView | undefined;
+  const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  statusBar.command = 'nvidiaAgent.selectModel';
+  statusBar.text = `$(sparkle) TK: ${currentModel.split('/').pop()}`;
+  statusBar.tooltip = 'Click to switch NVIDIA NIM model';
+  statusBar.show();
+  context.subscriptions.push(statusBar);
 
   const provider = new (class implements vscode.WebviewViewProvider {
     resolveWebviewView(webviewView: vscode.WebviewView) {
