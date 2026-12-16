@@ -32,6 +32,46 @@ flowchart LR
 
 ---
 
+## Existing Solutions & Critical Gaps
+
+- **Vendor-Locked & Cloud-Only Coding Assistants**: Most mainstream IDE assistants tie developers to a single proprietary model backend, preventing seamless switching between NVIDIA NIM, OpenAI, Anthropic, Gemini, or local Ollama endpoints.
+- **Lack of Workspace Confinement & Undo Safety**: Many agentic extensions execute file writes or shell commands without strict workspace path confinement, pre-edit file snapshots for 1-click rollback, or interactive approval gates.
+- **Disconnected Skill & Context Ecosystems**: Standard extensions rarely support dynamic SKILL.md discovery, project-level .tkagentrules / .cursorrules loading, or unified @file, @folder, @git, @web, and diagnostics context injection alongside stdio MCP servers.
+
+---
+
+## Proposed Solution
+
+TharunPilot provides a lightweight, extensible VS Code and Antigravity IDE extension that unifies streaming agentic chat, inline ghost-text autocomplete, Ctrl+I diff edits, and multi-stage orchestration (Planner → Coder → Reviewer) in a single TypeScript extension. It pairs workspace-confined tool execution and 1-click Undo snapshots with SecretStorage-backed API key management, dynamic SKILL.md loading, semantic workspace indexing, and a stdio JSON-RPC 2.0 MCP client.
+
+---
+
+## Technical Approach & System Architecture
+
+TharunPilot separates IDE UI hooks from the core agent loop, context/skill resolution, sandboxed tool execution, and multi-provider LLM streaming:
+
+`mermaid
+flowchart TD
+    IDE["VS Code & Antigravity IDE (Webview, Ghost Text, Ctrl+I Diff, SCM)"] --> Ext["Extension Host (src/extension.ts)"]
+    Ext --> Agent["Agent Loop & Orchestrator (src/agent.ts, src/orchestrator.ts)"]
+    Agent --> Ctx["Context & Rules (src/contextProviders.ts, src/skillsLoader.ts)"]
+    Agent --> Tools["Sandboxed Tools & Terminal (src/terminalManager.ts, src/security.ts)"]
+    Agent --> Index["Semantic Indexer & Test Runner (src/indexer.ts, src/testRunner.ts)"]
+    Agent --> Providers["Multi-Provider SSE & Embeddings (src/providers.ts)"]
+    Agent --> MCP["Stdio JSON-RPC 2.0 MCP Client (src/mcpClient.ts)"]
+`
+
+---
+
+## Impact
+
+- **Published & Accessible**: Distributed on the Open VSX Registry (Tharun4743.tharun), bringing agentic coding, inline completions, and diff-based editing to both VS Code and Antigravity IDE users.
+- **Safer Autonomous Workflows**: Combines SecretStorage credential isolation, token redaction (
+vapi-, sk-, ghp_), destructive-command blocking, and pre-edit snapshots so developers can iterate rapidly with 1-click rollback.
+- **Provider & Ecosystem Flexibility**: Eliminates single-vendor lock-in by supporting NVIDIA NIM, OpenAI, Anthropic, Gemini, and Ollama alongside Antigravity SKILL.md skills and MCP servers.
+
+---
+
 ## Key Features
 
 - **Streaming Agentic Chat & Multi-Session History**: Delivers real-time SSE token streaming in a sidebar Webview with syntax-highlighted code block actions (`Copy`, `Insert`, `Diff`), request cancellation (`Stop`), Markdown chat export, and persistent multi-session storage via `globalState` (`src/extension.ts`, `src/agent.ts`).
