@@ -1,6 +1,6 @@
 {
-  "name": "nvidia-agent-extension",
-  "displayName": "TharunPilot",
+  "name": "tharunpilot",
+  "displayName": "Tharun Pilot",
   "description": "Powerful AI coding agent for VS Code & Antigravity powered by NVIDIA NIM API and your configured Antigravity skills.",
   "version": "2.6.0",
   "publisher": "Tharun4743",
