@@ -1,6 +1,6 @@
 {
-  "name": "tharunpilot",
-  "displayName": "Tharun Pilot",
+  "name": "tharunstudio",
+  "displayName": "Tharun Studio",
   "description": "Powerful AI coding agent for VS Code & Antigravity powered by NVIDIA NIM API and your configured Antigravity skills.",
   "version": "1.0.0",
   "icon": "media/icon.png",
@@ -27,7 +27,7 @@
       "activitybar": [
         {
           "id": "nvidia-agent-sidebar",
-          "title": "TharunPilot",
+          "title": "Tharun Studio",
           "icon": "$(sparkle)"
         }
       ]
@@ -56,20 +56,20 @@
       },
       {
         "command": "nvidiaAgent.explainSelection",
-        "title": "TharunPilot: Explain Selection"
+        "title": "Tharun Studio: Explain Selection"
       },
       {
         "command": "nvidiaAgent.fixSelection",
-        "title": "TharunPilot: Fix / Refactor Selection"
+        "title": "Tharun Studio: Fix / Refactor Selection"
       },
       {
         "command": "nvidiaAgent.generateCommit",
-        "title": "TharunPilot: Generate Commit Message",
+        "title": "Tharun Studio: Generate Commit Message",
         "icon": "$(sparkle)"
       },
       {
         "command": "nvidiaAgent.inlineEdit",
-        "title": "TharunPilot: Inline Edit (Ctrl+I)"
+        "title": "Tharun Studio: Inline Edit (Ctrl+I)"
       }
     ],
     "menus": {
