@@ -93,6 +93,9 @@ export function activate(context: vscode.ExtensionContext) {
               activeSkills,
               messages: chatHistory,
               signal: activeAbort.signal,
+              onToken: (chunk) => {
+                webviewView.webview.postMessage({ type: 'token', chunk });
+              },
               onToolCall: (log) => {
                 webviewView.webview.postMessage({ type: 'toolLog', log });
               }
@@ -145,6 +148,18 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.workspace.getConfiguration('nvidiaAgent').get<string[]>('skillsPaths', [])
       );
       vscode.window.showInformationMessage(`Loaded ${skills.length} Antigravity skills.`);
+    }),
+    vscode.commands.registerCommand('nvidiaAgent.explainSelection', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const text = editor.document.getText(editor.selection);
+      if (!text) return;
+      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+    }),
+    vscode.commands.registerCommand('nvidiaAgent.fixSelection', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
     })
   );
 }
@@ -497,6 +512,9 @@ function getWebviewHtml(): string {
     thinkingEl.classList.toggle('active', busy);
   }
 
+  let streamingEl = null;
+  let streamingText = '';
+
   window.addEventListener('message', (e) => {
     const m = e.data;
     if (m.type === 'state' || m.type === 'keyUpdated') {
@@ -539,10 +557,21 @@ function getWebviewHtml(): string {
       d.textContent = '⚙ ' + m.log.tool + '(' + JSON.stringify(m.log.args) + ')';
       messagesEl.appendChild(d);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    } else if (m.type === 'token') {
+      if (!streamingEl) {
+        streamingEl = document.createElement('div');
+        streamingEl.className = 'msg assistant';
+        messagesEl.appendChild(streamingEl);
+      }
+      streamingText += m.chunk;
+      streamingEl.textContent = streamingText;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
     } else if (m.type === 'reply') {
+      if (streamingEl) { streamingEl.remove(); streamingEl = null; streamingText = ''; }
       addMsg('assistant', m.text);
       setBusy(false);
     } else if (m.type === 'error') {
+      if (streamingEl) { streamingEl.remove(); streamingEl = null; streamingText = ''; }
       addMsg('assistant', 'Error: ' + m.text);
       setBusy(false);
     }

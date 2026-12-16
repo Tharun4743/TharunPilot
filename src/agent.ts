@@ -172,6 +172,7 @@ export async function runAgentTurn(params: {
   activeSkills: AntigravitySkill[];
   messages: ChatMessage[];
   signal?: AbortSignal;
+  onToken?: (chunk: string) => void;
   onToolCall?: (log: ToolLog) => void;
 }): Promise<{ reply: string; toolLogs: ToolLog[] }> {
   const skillsSection = params.activeSkills.length > 0
@@ -216,7 +217,8 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${skillsS
               messages: convo,
               ...(params.workspaceRoot ? { tools: TOOLS } : {}),
               temperature: 0.2,
-              max_tokens: 4096
+              max_tokens: 4096,
+              stream: !params.workspaceRoot && Boolean(params.onToken)
             })
           });
           if (response.status !== 429 && response.status !== 503) break;
@@ -235,6 +237,34 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${skillsS
     }
     if (!response.ok) {
       throw new Error(`NVIDIA API ${response.status}: ${await response.text()}`);
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('text/event-stream') && response.body && params.onToken) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let fullText = '';
+      let buffer = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:') || trimmed === 'data: [DONE]') continue;
+          try {
+            const json = JSON.parse(trimmed.slice(5).trim());
+            const delta = json.choices?.[0]?.delta?.content;
+            if (delta) {
+              fullText += delta;
+              params.onToken(delta);
+            }
+          } catch {}
+        }
+      }
+      return { reply: fullText, toolLogs };
     }
 
     const data: any = await response.json();
