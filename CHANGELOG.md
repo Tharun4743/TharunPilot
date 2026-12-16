@@ -2,6 +2,13 @@
 
 All notable changes to **TK Agent** are documented in this file.
 
+## [1.4.6] - 2026-12-16
+### Added
+- Webview `Content-Security-Policy` header (`v1.4.6`).
+- `delete_file` tool with pre-delete snapshot & Safe Mode confirmation (`v1.4.5`).
+- Configurable `nvidiaAgent.temperature` setting (`v1.4.3`–`v1.4.4`).
+- Delete Session (`×`) button in multi-session chat history (`v1.4.2`).
+
 ## [1.4.1] - 2026-12-16
 ### Added
 - 1-click **Undo** button to revert the last agent file edits from pre-edit snapshots (`v1.4.0`–`v1.4.1`).
