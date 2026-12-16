@@ -76,6 +76,20 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'grep_search',
+      description: 'Search for a text pattern across workspace files.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Text or regex pattern to search for' }
+        },
+        required: ['query']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'run_command',
       description: 'Run a shell command in the workspace root.',
       parameters: {
@@ -132,7 +146,17 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       fs.writeFileSync(target, current.replace(args.target, args.replacement), 'utf8');
       return `Edited ${args.path}`;
     }
+    if (name === 'grep_search') {
+      const cmd = process.platform === 'win32'
+        ? `findstr /s /i /n /c:"${String(args.query || '').replace(/"/g, '')}" *.*`
+        : `grep -rnI --exclude-dir=node_modules --exclude-dir=.git "${String(args.query || '').replace(/"/g, '')}" .`;
+      return await runShell(cmd, workspaceRoot);
+    }
     if (name === 'run_command') {
+      const blocked = /\b(rm\s+-rf\s+[\/\\]|format\s+[a-z]:|del\s+\/s\s+\/q\s+[a-z]:\\)\b/i;
+      if (blocked.test(args.command || '')) {
+        return 'Blocked: potentially destructive command.';
+      }
       return await runShell(args.command, workspaceRoot);
     }
     return `Unknown tool: ${name}`;
