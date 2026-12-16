@@ -58,7 +58,9 @@ export function activate(context: vscode.ExtensionContext) {
             models,
             skills: skills.map((s) => ({ name: s.name, description: s.description })),
             selectedSkills: Array.from(selectedSkillNames),
-            history: chatHistory
+            history: chatHistory,
+            sessions: sessions.map((s) => ({ id: s.id, title: s.title })),
+            activeSessionId
           });
         } else if (msg.type === 'setModel') {
           currentModel = msg.model;
@@ -453,13 +455,15 @@ function getWebviewHtml(): string {
       <span>TK Agent</span>
     </div>
     <div style="display:flex; gap:4px;">
+      <button id="btn-new" class="btn" title="New Chat">+ New</button>
       <button id="btn-skills" class="btn">Skills (0)</button>
       <button id="btn-key" class="btn" title="Set NVIDIA API Key">Key</button>
       <button id="btn-export" class="btn" title="Export Chat to Markdown">Export</button>
       <button id="btn-clear" class="btn" title="Clear Chat">Clear</button>
     </div>
   </div>
-  <div class="header" style="padding-top:6px; padding-bottom:6px;">
+  <div class="header" style="padding-top:6px; padding-bottom:6px; gap:4px;">
+    <select id="session-select" style="max-width:110px;" title="Chat Sessions"></select>
     <select id="model-select"></select>
   </div>
 
@@ -492,6 +496,7 @@ function getWebviewHtml(): string {
 <script>
   const vscode = acquireVsCodeApi();
   const modelSelect = document.getElementById('model-select');
+  const sessionSelect = document.getElementById('session-select');
   const skillsDrawer = document.getElementById('skills-drawer');
   const skillsList = document.getElementById('skills-list');
   const skillsSearch = document.getElementById('skills-search');
@@ -615,6 +620,15 @@ function getWebviewHtml(): string {
         btnSkills.textContent = 'Skills (' + selectedSkills.size + ')';
         renderSkills();
       }
+      if (m.sessions) {
+        sessionSelect.innerHTML = '';
+        m.sessions.forEach(s => {
+          const o = document.createElement('option');
+          o.value = s.id; o.textContent = s.title;
+          if (s.id === m.activeSessionId) o.selected = true;
+          sessionSelect.appendChild(o);
+        });
+      }
       if (m.history && messagesEl.children.length === 0) {
         m.history.forEach(h => {
           if (h.role === 'user' || h.role === 'assistant') addMsg(h.role, h.content || '');
@@ -639,6 +653,18 @@ function getWebviewHtml(): string {
       d.textContent = '⚙ ' + m.log.tool + '(' + JSON.stringify(m.log.args) + ')';
       messagesEl.appendChild(d);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    } else if (m.type === 'sessions') {
+      sessionSelect.innerHTML = '';
+      m.sessions.forEach(s => {
+        const o = document.createElement('option');
+        o.value = s.id; o.textContent = s.title;
+        if (s.id === m.activeSessionId) o.selected = true;
+        sessionSelect.appendChild(o);
+      });
+      messagesEl.innerHTML = '';
+      (m.history || []).forEach(h => {
+        if (h.role === 'user' || h.role === 'assistant') addMsg(h.role, h.content || '');
+      });
     } else if (m.type === 'prefill') {
       inputEl.value = m.text;
       inputEl.focus();
@@ -665,6 +691,8 @@ function getWebviewHtml(): string {
   btnSkills.onclick = () => skillsDrawer.classList.toggle('open');
   skillsSearch.oninput = () => renderSkills(skillsSearch.value);
   modelSelect.onchange = () => vscode.postMessage({ type: 'setModel', model: modelSelect.value });
+  sessionSelect.onchange = () => vscode.postMessage({ type: 'switchSession', id: sessionSelect.value });
+  document.getElementById('btn-new').onclick = () => vscode.postMessage({ type: 'newChat' });
   document.getElementById('btn-key').onclick = () => vscode.postMessage({ type: 'setApiKey' });
   document.getElementById('btn-export').onclick = () => vscode.postMessage({ type: 'exportChat' });
   document.getElementById('btn-clear').onclick = () => { messagesEl.innerHTML = ''; vscode.postMessage({ type: 'clearChat' }); };
