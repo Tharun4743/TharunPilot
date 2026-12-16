@@ -235,6 +235,7 @@ export async function runAgentTurn(params: {
   activeFile?: string;
   activeSkills: AntigravitySkill[];
   messages: ChatMessage[];
+  temperature?: number;
   signal?: AbortSignal;
   confirmTool?: (name: string, args: Record<string, any>) => Promise<boolean>;
   onToken?: (chunk: string) => void;
@@ -294,7 +295,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
               model: candidateModel,
               messages: convo,
               ...(params.workspaceRoot ? { tools: TOOLS } : {}),
-              temperature: 0.2,
+              temperature: params.temperature ?? 0.2,
               max_tokens: 4096,
               stream: !params.workspaceRoot && Boolean(params.onToken)
             })
