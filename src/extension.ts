@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { loadAntigravitySkills, AntigravitySkill } from './skillsLoader';
 import { fetchNvidiaModels, runAgentTurn, ChatMessage } from './agent';
+import { registerInlineAutocomplete } from './autocomplete';
 
 const SECRET_KEY = 'nvidiaAgent.apiKey';
 
@@ -120,6 +121,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('nvidiaAgent.chatView', provider)
   );
+  registerInlineAutocomplete(context, () => context.secrets.get(SECRET_KEY));
 
   context.subscriptions.push(
     vscode.commands.registerCommand('nvidiaAgent.setApiKey', async () => {
