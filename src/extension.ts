@@ -125,7 +125,19 @@ export function activate(context: vscode.ExtensionContext) {
   })();
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('nvidiaAgent.chatView', provider)
+    vscode.window.registerWebviewViewProvider('nvidiaAgent.chatView', provider),
+    vscode.languages.registerCodeActionsProvider('*', {
+      provideCodeActions(document, _range, context) {
+        if (context.diagnostics.length === 0) return [];
+        const action = new vscode.CodeAction('Fix with TK Agent', vscode.CodeActionKind.QuickFix);
+        action.command = {
+          command: 'nvidiaAgent.fixDiagnostic',
+          title: 'Fix with TK Agent',
+          arguments: [document, context.diagnostics[0]]
+        };
+        return [action];
+      }
+    })
   );
   registerInlineAutocomplete(context, () => context.secrets.get(SECRET_KEY));
 
@@ -167,6 +179,14 @@ export function activate(context: vscode.ExtensionContext) {
       if (!text) return;
       await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
       activeView?.webview.postMessage({ type: 'prefill', text: `Explain this code:\n\`\`\`\n${text}\n\`\`\`` });
+    }),
+    vscode.commands.registerCommand('nvidiaAgent.fixDiagnostic', async (doc: vscode.TextDocument, diag: vscode.Diagnostic) => {
+      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+      const lineText = doc.lineAt(diag.range.start.line).text;
+      activeView?.webview.postMessage({
+        type: 'prefill',
+        text: `Fix this error on line ${diag.range.start.line + 1}: "${diag.message}"\n\`\`\`\n${lineText}\n\`\`\``
+      });
     }),
     vscode.commands.registerCommand('nvidiaAgent.fixSelection', async () => {
       const editor = vscode.window.activeTextEditor;
