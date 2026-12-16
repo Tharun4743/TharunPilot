@@ -1,6 +1,6 @@
 {
   "name": "nvidia-agent-extension",
-  "displayName": "TK Agent",
+  "displayName": "TharunPilot",
   "description": "Powerful AI coding agent for VS Code & Antigravity powered by NVIDIA NIM API and your configured Antigravity skills.",
   "version": "2.6.0",
   "publisher": "local",
@@ -21,7 +21,7 @@
       "activitybar": [
         {
           "id": "nvidia-agent-sidebar",
-          "title": "TK Agent",
+          "title": "TharunPilot",
           "icon": "$(sparkle)"
         }
       ]
@@ -50,20 +50,20 @@
       },
       {
         "command": "nvidiaAgent.explainSelection",
-        "title": "TK Agent: Explain Selection"
+        "title": "TharunPilot: Explain Selection"
       },
       {
         "command": "nvidiaAgent.fixSelection",
-        "title": "TK Agent: Fix / Refactor Selection"
+        "title": "TharunPilot: Fix / Refactor Selection"
       },
       {
         "command": "nvidiaAgent.generateCommit",
-        "title": "TK Agent: Generate Commit Message",
+        "title": "TharunPilot: Generate Commit Message",
         "icon": "$(sparkle)"
       },
       {
         "command": "nvidiaAgent.inlineEdit",
-        "title": "TK Agent: Inline Edit (Ctrl+I)"
+        "title": "TharunPilot: Inline Edit (Ctrl+I)"
       }
     ],
     "menus": {
