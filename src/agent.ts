@@ -76,6 +76,20 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'find_by_name',
+      description: 'Find files in the workspace matching a filename substring or extension.',
+      parameters: {
+        type: 'object',
+        properties: {
+          pattern: { type: 'string', description: 'Filename substring or extension (e.g. .ts, package.json)' }
+        },
+        required: ['pattern']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'grep_search',
       description: 'Search for a text pattern across workspace files.',
       parameters: {
@@ -148,6 +162,21 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       if (!current.includes(args.target)) return `Target not found in ${args.path}`;
       fs.writeFileSync(target, current.replace(args.target, args.replacement), 'utf8');
       return `Edited ${args.path}`;
+    }
+    if (name === 'find_by_name') {
+      const results: string[] = [];
+      const q = String(args.pattern || '').toLowerCase();
+      function walk(dir: string, rel = '') {
+        if (results.length >= 100) return;
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (e.name === 'node_modules' || e.name === '.git') continue;
+          const p = rel ? `${rel}/${e.name}` : e.name;
+          if (e.isDirectory()) walk(path.join(dir, e.name), p);
+          else if (e.name.toLowerCase().includes(q)) results.push(p);
+        }
+      }
+      walk(workspaceRoot);
+      return JSON.stringify(results);
     }
     if (name === 'grep_search') {
       const cmd = process.platform === 'win32'
