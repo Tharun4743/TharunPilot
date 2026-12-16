@@ -221,7 +221,9 @@ export function activate(context: vscode.ExtensionContext) {
   })();
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('tharun.chatView', provider),
+    vscode.window.registerWebviewViewProvider('tharun.chatView', provider, {
+      webviewOptions: { retainContextWhenHidden: true }
+    }),
     vscode.languages.registerCodeActionsProvider('*', {
       provideCodeActions(document, _range, context) {
         if (context.diagnostics.length === 0) return [];
