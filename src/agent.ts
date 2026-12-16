@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { exec } from 'child_process';
 import { AntigravitySkill } from './skillsLoader';
+import { startCommand, listTasks, getTaskStatus, sendTaskInput, killTask } from './terminalManager';
 
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
@@ -119,11 +120,30 @@ const TOOLS = [
     type: 'function',
     function: {
       name: 'run_command',
-      description: 'Run a shell command in the workspace root.',
+      description: 'Run a shell command in the workspace root. Set isDaemon=true for long-running dev servers.',
       parameters: {
         type: 'object',
-        properties: { command: { type: 'string' } },
+        properties: {
+          command: { type: 'string' },
+          isDaemon: { type: 'boolean', description: 'Run in background as a daemon' }
+        },
         required: ['command']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'manage_task',
+      description: 'Manage background tasks: list, status, send_input, or kill.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['list', 'status', 'send_input', 'kill'] },
+          taskId: { type: 'string' },
+          input: { type: 'string' }
+        },
+        required: ['action']
       }
     }
   }
@@ -217,7 +237,15 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       if (blocked.test(args.command || '')) {
         return 'Blocked: potentially destructive command.';
       }
-      return await runShell(args.command, workspaceRoot);
+      const task = await startCommand(args.command, workspaceRoot, Boolean(args.isDaemon));
+      return JSON.stringify({ taskId: task.id, status: task.status, exitCode: task.exitCode, output: task.output.slice(-4000) });
+    }
+    if (name === 'manage_task') {
+      if (args.action === 'list') return JSON.stringify(listTasks());
+      if (args.action === 'status') return JSON.stringify(getTaskStatus(args.taskId));
+      if (args.action === 'send_input') return sendTaskInput(args.taskId, args.input || '') ? 'Sent input' : 'Failed';
+      if (args.action === 'kill') return killTask(args.taskId) ? 'Killed task' : 'Task not found';
+      return 'Unknown action';
     }
     return `Unknown tool: ${name}`;
   } catch (err: any) {
