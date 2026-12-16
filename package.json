@@ -2,7 +2,7 @@
   "name": "nvidia-agent-extension",
   "displayName": "TK Agent",
   "description": "Powerful AI coding agent for VS Code & Antigravity powered by NVIDIA NIM API and your configured Antigravity skills.",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "publisher": "local",
   "engines": {
     "vscode": "^1.85.0"
@@ -86,6 +86,16 @@
           "type": "string",
           "default": "qwen/qwen4-35b-a3b",
           "description": "Default NVIDIA NIM model ID"
+        },
+        "nvidiaAgent.autocompleteEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline ghost-text autocomplete"
+        },
+        "nvidiaAgent.autocompleteModel": {
+          "type": "string",
+          "default": "qwen/qwen4-35b-a3b",
+          "description": "NVIDIA NIM model ID for inline autocomplete"
         },
         "nvidiaAgent.skillsPaths": {
           "type": "array",

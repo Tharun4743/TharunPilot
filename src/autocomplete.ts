@@ -10,6 +10,9 @@ export function registerInlineAutocomplete(
 
   const provider: vscode.InlineCompletionItemProvider = {
     async provideInlineCompletionItems(document, position, _ctx, token) {
+      const cfg = vscode.workspace.getConfiguration('nvidiaAgent');
+      if (!cfg.get<boolean>('autocompleteEnabled', true)) return [];
+      const model = cfg.get<string>('autocompleteModel', 'qwen/qwen4-35b-a3b');
       const apiKey = await getApiKey();
       if (!apiKey) return [];
 
@@ -31,7 +34,7 @@ export function registerInlineAutocomplete(
                 'Content-Type': 'application/json'
               },
               body: JSON.stringify({
-                model: 'qwen/qwen4-35b-a3b',
+                model,
                 messages: [
                   {
                     role: 'system',
