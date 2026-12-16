@@ -106,6 +106,14 @@ export function activate(context: vscode.ExtensionContext) {
           const text = sel.isEmpty ? editor.document.getText() : editor.document.getText(sel);
           const name = editor.document.fileName.split(/[\\/]/).pop() || 'file';
           webviewView.webview.postMessage({ type: 'contextData', name, text: text.slice(0, 8000) });
+        } else if (msg.type === 'getProblems') {
+          const diags = vscode.languages.getDiagnostics()
+            .flatMap(([uri, list]) => list.map((d) => `${vscode.workspace.asRelativePath(uri)}:${d.range.start.line + 1}: ${d.message}`));
+          if (diags.length === 0) {
+            webviewView.webview.postMessage({ type: 'contextData', error: 'No workspace problems found.' });
+          } else {
+            webviewView.webview.postMessage({ type: 'contextData', name: `Problems (${diags.length})`, text: diags.slice(0, 40).join('\n') });
+          }
         } else if (msg.type === 'insertCode') {
           const editor = vscode.window.activeTextEditor;
           if (editor) {
@@ -511,6 +519,7 @@ function getWebviewHtml(): string {
       <button class="code-btn" onclick="quickPrompt('Find and fix any bugs in this code')">Fix Bugs</button>
       <button class="code-btn" onclick="quickPrompt('Refactor this code for better readability and performance')">Refactor</button>
       <button class="code-btn" onclick="vscode.postMessage({type:'getContext'})">+ Active File</button>
+      <button class="code-btn" onclick="vscode.postMessage({type:'getProblems'})">+ Problems</button>
     </div>
     <div id="ctx-chip" style="display:none; font-size:11px; color:#76b900;"></div>
     <textarea id="input" rows="2" placeholder="Ask TK Agent (Enter to send, Shift+Enter for newline)..."></textarea>
