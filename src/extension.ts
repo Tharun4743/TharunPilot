@@ -102,6 +102,17 @@ export function activate(context: vscode.ExtensionContext) {
           chatHistory = sessions.find((s) => s.id === activeSessionId)?.messages || [];
           await saveSessions();
           webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((s) => ({ id: s.id, title: s.title })), activeSessionId, history: chatHistory });
+        } else if (msg.type === 'deleteSession') {
+          sessions = sessions.filter((s) => s.id !== activeSessionId);
+          if (sessions.length === 0) {
+            activeSessionId = String(Date.now());
+            sessions.push({ id: activeSessionId, title: 'New Chat', messages: [] });
+          } else {
+            activeSessionId = sessions[0].id;
+          }
+          chatHistory = sessions[0].messages;
+          await saveSessions();
+          webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((s) => ({ id: s.id, title: s.title })), activeSessionId, history: chatHistory });
         } else if (msg.type === 'exportChat') {
           const md = chatHistory
             .filter((h) => h.role === 'user' || h.role === 'assistant')
@@ -516,6 +527,7 @@ function getWebviewHtml(): string {
   </div>
   <div class="header" style="padding-top:6px; padding-bottom:6px; gap:4px;">
     <select id="session-select" style="max-width:110px;" title="Chat Sessions"></select>
+    <button id="btn-del-session" class="btn" title="Delete Current Session">×</button>
     <select id="model-select"></select>
   </div>
 
@@ -745,6 +757,7 @@ function getWebviewHtml(): string {
   skillsSearch.oninput = () => renderSkills(skillsSearch.value);
   modelSelect.onchange = () => vscode.postMessage({ type: 'setModel', model: modelSelect.value });
   sessionSelect.onchange = () => vscode.postMessage({ type: 'switchSession', id: sessionSelect.value });
+  document.getElementById('btn-del-session').onclick = () => vscode.postMessage({ type: 'deleteSession' });
   document.getElementById('btn-new').onclick = () => vscode.postMessage({ type: 'newChat' });
   document.getElementById('btn-key').onclick = () => vscode.postMessage({ type: 'setApiKey' });
   document.getElementById('btn-export').onclick = () => vscode.postMessage({ type: 'exportChat' });
