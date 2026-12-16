@@ -85,6 +85,15 @@ export function activate(context: vscode.ExtensionContext) {
             const doc = await vscode.workspace.openTextDocument({ content: msg.code });
             await vscode.window.showTextDocument(doc);
           }
+        } else if (msg.type === 'diffCode') {
+          const editor = vscode.window.activeTextEditor;
+          if (!editor) {
+            const doc = await vscode.workspace.openTextDocument({ content: msg.code });
+            await vscode.window.showTextDocument(doc);
+            return;
+          }
+          const rightDoc = await vscode.workspace.openTextDocument({ language: editor.document.languageId, content: msg.code });
+          await vscode.commands.executeCommand('vscode.diff', editor.document.uri, rightDoc.uri, 'TK Agent: Active File ↔ Proposed');
         } else if (msg.type === 'stopChat') {
           activeAbort?.abort();
           activeAbort = null;
@@ -483,6 +492,9 @@ function getWebviewHtml(): string {
     vscode.postMessage({ type: 'insertCode', code: codeStore[idx] || '' });
     if (btn) { btn.textContent = 'Inserted!'; setTimeout(() => btn.textContent = 'Insert', 1200); }
   };
+  window.diffCode = (idx) => {
+    vscode.postMessage({ type: 'diffCode', code: codeStore[idx] || '' });
+  };
   window.copyMsg = (btn, idx) => {
     navigator.clipboard.writeText(codeStore[idx] || '');
     btn.textContent = 'Copied!';
@@ -499,7 +511,7 @@ function getWebviewHtml(): string {
       const idx = codeStore.length;
       codeStore.push(code.trimEnd());
       const token = '@@CODEBLOCK_' + idx + '@@';
-      blocks.push({ token, html: '<div class="code-wrap"><div class="code-head"><span>' + escapeHtml(lang || 'code') + '</span><div class="code-actions"><button class="code-btn" onclick="copyCode(' + idx + ', this)">Copy</button><button class="code-btn" onclick="insertCode(' + idx + ', this)">Insert</button></div></div><pre><code>' + escapeHtml(code.trimEnd()) + '</code></pre></div>' });
+      blocks.push({ token, html: '<div class="code-wrap"><div class="code-head"><span>' + escapeHtml(lang || 'code') + '</span><div class="code-actions"><button class="code-btn" onclick="copyCode(' + idx + ', this)">Copy</button><button class="code-btn" onclick="insertCode(' + idx + ', this)">Insert</button><button class="code-btn" onclick="diffCode(' + idx + ')">Diff</button></div></div><pre><code>' + escapeHtml(code.trimEnd()) + '</code></pre></div>' });
       return token;
     });
 
