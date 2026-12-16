@@ -131,6 +131,9 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
       return JSON.stringify(entries);
     }
     if (name === 'read_file') {
+      if (/\.(env|pem|key|pfx|p12)$/i.test(args.path || '') || /(^|[\\/])\.env/i.test(args.path || '')) {
+        return `Blocked: ${args.path} may contain secrets and cannot be sent to external APIs.`;
+      }
       return fs.readFileSync(safePath(workspaceRoot, args.path), 'utf8');
     }
     if (name === 'write_file') {
