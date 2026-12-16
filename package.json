@@ -2,7 +2,7 @@
   "name": "tharun",
   "displayName": "Tharun",
   "description": "Powerful AI coding agent for VS Code & Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
-  "version": "1.0.3",
+  "version": "1.0.2",
   "icon": "media/icon.png",
   "publisher": "Tharun4743",
   "license": "MIT",
@@ -36,58 +36,58 @@
       "nvidia-agent-sidebar": [
         {
           "type": "webview",
-          "id": "tharun.chatView",
+          "id": "nvidiaAgent.chatView",
           "name": "Agent"
         }
       ]
     },
     "commands": [
       {
-        "command": "tharun.setApiKey",
-        "title": "Tharun: Set API Key"
+        "command": "nvidiaAgent.setApiKey",
+        "title": "NVIDIA Agent: Set API Key"
       },
       {
-        "command": "tharun.selectModel",
-        "title": "Tharun: Select Model"
+        "command": "nvidiaAgent.selectModel",
+        "title": "NVIDIA Agent: Select Model"
       },
       {
-        "command": "tharun.refreshSkills",
-        "title": "Tharun: Refresh Antigravity Skills"
+        "command": "nvidiaAgent.refreshSkills",
+        "title": "NVIDIA Agent: Refresh Antigravity Skills"
       },
       {
-        "command": "tharun.explainSelection",
+        "command": "nvidiaAgent.explainSelection",
         "title": "Tharun: Explain Selection"
       },
       {
-        "command": "tharun.fixSelection",
+        "command": "nvidiaAgent.fixSelection",
         "title": "Tharun: Fix / Refactor Selection"
       },
       {
-        "command": "tharun.generateCommit",
+        "command": "nvidiaAgent.generateCommit",
         "title": "Tharun: Generate Commit Message",
         "icon": "$(sparkle)"
       },
       {
-        "command": "tharun.inlineEdit",
+        "command": "nvidiaAgent.inlineEdit",
         "title": "Tharun: Inline Edit (Ctrl+I)"
       }
     ],
     "menus": {
       "scm/title": [
         {
-          "command": "tharun.generateCommit",
+          "command": "nvidiaAgent.generateCommit",
           "when": "scmProvider == git",
           "group": "navigation"
         }
       ],
       "editor/context": [
         {
-          "command": "tharun.explainSelection",
+          "command": "nvidiaAgent.explainSelection",
           "when": "editorHasSelection",
           "group": "navigation"
         },
         {
-          "command": "tharun.fixSelection",
+          "command": "nvidiaAgent.fixSelection",
           "when": "editorHasSelection",
           "group": "navigation"
         }
@@ -95,13 +95,13 @@
     },
     "keybindings": [
       {
-        "command": "tharun.explainSelection",
+        "command": "nvidiaAgent.explainSelection",
         "key": "ctrl+l",
         "mac": "cmd+l",
         "when": "editorTextFocus"
       },
       {
-        "command": "tharun.inlineEdit",
+        "command": "nvidiaAgent.inlineEdit",
         "key": "ctrl+i",
         "mac": "cmd+i",
         "when": "editorTextFocus"
@@ -110,34 +110,34 @@
     "configuration": {
       "title": "NVIDIA Agent",
       "properties": {
-        "tharun.defaultModel": {
+        "nvidiaAgent.defaultModel": {
           "type": "string",
           "default": "qwen/qwen4-35b-a3b",
           "description": "Default NVIDIA NIM model ID"
         },
-        "tharun.autocompleteEnabled": {
+        "nvidiaAgent.autocompleteEnabled": {
           "type": "boolean",
           "default": true,
           "description": "Enable inline ghost-text autocomplete"
         },
-        "tharun.autocompleteModel": {
+        "nvidiaAgent.autocompleteModel": {
           "type": "string",
           "default": "qwen/qwen4-35b-a3b",
           "description": "NVIDIA NIM model ID for inline autocomplete"
         },
-        "tharun.autoApproveTools": {
+        "nvidiaAgent.autoApproveTools": {
           "type": "boolean",
           "default": true,
           "description": "Automatically approve write_file, edit_file, and run_command without asking"
         },
-        "tharun.temperature": {
+        "nvidiaAgent.temperature": {
           "type": "number",
           "default": 0.2,
           "minimum": 0,
           "maximum": 1,
           "description": "Sampling temperature for NVIDIA NIM chat completions (0 = deterministic, 1 = creative)"
         },
-        "tharun.skillsPaths": {
+        "nvidiaAgent.skillsPaths": {
           "type": "array",
           "default": [
             "~/.gemini/config/skills",
