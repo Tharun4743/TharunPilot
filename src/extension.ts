@@ -11,7 +11,23 @@ export function activate(context: vscode.ExtensionContext) {
   );
   let selectedSkillNames = new Set<string>();
   let currentModel = vscode.workspace.getConfiguration('nvidiaAgent').get<string>('defaultModel', 'qwen/qwen4-35b-a3b');
-  let chatHistory: ChatMessage[] = context.globalState.get<ChatMessage[]>('nvidiaAgent.chatHistory', []);
+  let sessions: { id: string; title: string; messages: ChatMessage[] }[] = context.globalState.get('nvidiaAgent.sessions', []);
+  let activeSessionId: string = context.globalState.get('nvidiaAgent.activeSessionId', '');
+  if (!activeSessionId || !sessions.find((s) => s.id === activeSessionId)) {
+    const legacy = context.globalState.get<ChatMessage[]>('nvidiaAgent.chatHistory', []);
+    activeSessionId = String(Date.now());
+    sessions.unshift({ id: activeSessionId, title: legacy[0]?.content?.slice(0, 28) || 'New Chat', messages: legacy });
+  }
+  let chatHistory: ChatMessage[] = sessions.find((s) => s.id === activeSessionId)?.messages || [];
+  const saveSessions = async () => {
+    const s = sessions.find((x) => x.id === activeSessionId);
+    if (s) {
+      s.messages = chatHistory.slice(-40);
+      if (s.title === 'New Chat' && s.messages[0]?.content) s.title = s.messages[0].content.slice(0, 28);
+    }
+    await context.globalState.update('nvidiaAgent.sessions', sessions.slice(0, 20));
+    await context.globalState.update('nvidiaAgent.activeSessionId', activeSessionId);
+  };
   let activeAbort: AbortController | null = null;
 
   let activeView: vscode.WebviewView | undefined;
@@ -59,7 +75,18 @@ export function activate(context: vscode.ExtensionContext) {
           webviewView.webview.postMessage({ type: 'keyUpdated', hasKey: Boolean(apiKey), models });
         } else if (msg.type === 'clearChat') {
           chatHistory = [];
-          await context.globalState.update('nvidiaAgent.chatHistory', []);
+          await saveSessions();
+        } else if (msg.type === 'newChat') {
+          activeSessionId = String(Date.now());
+          chatHistory = [];
+          sessions.unshift({ id: activeSessionId, title: 'New Chat', messages: [] });
+          await saveSessions();
+          webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((s) => ({ id: s.id, title: s.title })), activeSessionId, history: [] });
+        } else if (msg.type === 'switchSession') {
+          activeSessionId = msg.id;
+          chatHistory = sessions.find((s) => s.id === activeSessionId)?.messages || [];
+          await saveSessions();
+          webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((s) => ({ id: s.id, title: s.title })), activeSessionId, history: chatHistory });
         } else if (msg.type === 'exportChat') {
           const md = chatHistory
             .filter((h) => h.role === 'user' || h.role === 'assistant')
@@ -127,7 +154,7 @@ export function activate(context: vscode.ExtensionContext) {
               }
             });
             chatHistory.push({ role: 'assistant', content: reply });
-            await context.globalState.update('nvidiaAgent.chatHistory', chatHistory.slice(-40));
+            await saveSessions();
             webviewView.webview.postMessage({ type: 'reply', text: reply, toolLogs });
           } catch (err: any) {
             const message = err.name === 'AbortError' ? 'Stopped.' : err.message;
