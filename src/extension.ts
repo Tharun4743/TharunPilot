@@ -625,6 +625,10 @@ function getWebviewHtml(): string {
   function send() {
     let text = inputEl.value.trim();
     if (!text) return;
+    if (text === '/explain') text = 'Explain the active file or selection clearly.';
+    else if (text === '/fix') text = 'Find and fix any bugs or issues in the active file or selection.';
+    else if (text === '/test') text = 'Write comprehensive unit tests for the active file or selection.';
+    else if (text === '/commit') text = 'Run git diff and generate a concise Conventional Commit message.';
     inputEl.value = '';
     addMsg('user', text);
     if (attachedContext) {
