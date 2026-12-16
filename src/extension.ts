@@ -6,7 +6,7 @@ import { registerInlineAutocomplete } from './autocomplete';
 import { registerInlineEdit } from './inlineEdit';
 import { resolveContextMention } from './contextProviders';
 
-const SECRET_KEY = 'nvidiaAgent.apiKey';
+const SECRET_KEY = 'tharun.apiKey';
 
 export function activate(context: vscode.ExtensionContext) {
   let skills: AntigravitySkill[] = loadAntigravitySkills(
@@ -14,10 +14,10 @@ export function activate(context: vscode.ExtensionContext) {
   );
   let selectedSkillNames = new Set<string>();
   let currentModel = vscode.workspace.getConfiguration('nvidiaAgent').get<string>('defaultModel', 'qwen/qwen4-35b-a3b');
-  let sessions: { id: string; title: string; messages: ChatMessage[] }[] = context.globalState.get('nvidiaAgent.sessions', []);
-  let activeSessionId: string = context.globalState.get('nvidiaAgent.activeSessionId', '');
+  let sessions: { id: string; title: string; messages: ChatMessage[] }[] = context.globalState.get('tharun.sessions', []);
+  let activeSessionId: string = context.globalState.get('tharun.activeSessionId', '');
   if (!activeSessionId || !sessions.find((s) => s.id === activeSessionId)) {
-    const legacy = context.globalState.get<ChatMessage[]>('nvidiaAgent.chatHistory', []);
+    const legacy = context.globalState.get<ChatMessage[]>('tharun.chatHistory', []);
     activeSessionId = String(Date.now());
     sessions.unshift({ id: activeSessionId, title: legacy[0]?.content?.slice(0, 28) || 'New Chat', messages: legacy });
   }
@@ -28,14 +28,14 @@ export function activate(context: vscode.ExtensionContext) {
       s.messages = chatHistory.slice(-40);
       if (s.title === 'New Chat' && s.messages[0]?.content) s.title = s.messages[0].content.slice(0, 28);
     }
-    await context.globalState.update('nvidiaAgent.sessions', sessions.slice(0, 20));
-    await context.globalState.update('nvidiaAgent.activeSessionId', activeSessionId);
+    await context.globalState.update('tharun.sessions', sessions.slice(0, 20));
+    await context.globalState.update('tharun.activeSessionId', activeSessionId);
   };
   let activeAbort: AbortController | null = null;
 
   let activeView: vscode.WebviewView | undefined;
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  statusBar.command = 'nvidiaAgent.selectModel';
+  statusBar.command = 'tharun.selectModel';
   statusBar.text = `$(sparkle) Tharun: ${currentModel.split('/').pop()}`;
   statusBar.tooltip = 'Click to switch NVIDIA NIM model';
   statusBar.show();
@@ -71,7 +71,7 @@ export function activate(context: vscode.ExtensionContext) {
           if (selectedSkillNames.has(msg.name)) selectedSkillNames.delete(msg.name);
           else selectedSkillNames.add(msg.name);
         } else if (msg.type === 'setApiKey') {
-          await vscode.commands.executeCommand('nvidiaAgent.setApiKey');
+          await vscode.commands.executeCommand('tharun.setApiKey');
           const apiKey = await context.secrets.get(SECRET_KEY);
           let models = [currentModel];
           if (apiKey) {
@@ -221,13 +221,13 @@ export function activate(context: vscode.ExtensionContext) {
   })();
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('nvidiaAgent.chatView', provider),
+    vscode.window.registerWebviewViewProvider('tharun.chatView', provider),
     vscode.languages.registerCodeActionsProvider('*', {
       provideCodeActions(document, _range, context) {
         if (context.diagnostics.length === 0) return [];
         const action = new vscode.CodeAction('Fix with TK Agent', vscode.CodeActionKind.QuickFix);
         action.command = {
-          command: 'nvidiaAgent.fixDiagnostic',
+          command: 'tharun.fixDiagnostic',
           title: 'Fix with TK Agent',
           arguments: [document, context.diagnostics[0]]
         };
@@ -239,7 +239,7 @@ export function activate(context: vscode.ExtensionContext) {
   registerInlineEdit(context, () => context.secrets.get(SECRET_KEY), () => currentModel);
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('nvidiaAgent.setApiKey', async () => {
+    vscode.commands.registerCommand('tharun.setApiKey', async () => {
       const key = await vscode.window.showInputBox({
         prompt: 'Enter your NVIDIA NIM API Key (nvapi-...)',
         password: true,
@@ -250,7 +250,7 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showInformationMessage('NVIDIA API Key saved securely.');
       }
     }),
-    vscode.commands.registerCommand('nvidiaAgent.selectModel', async () => {
+    vscode.commands.registerCommand('tharun.selectModel', async () => {
       const apiKey = await context.secrets.get(SECRET_KEY);
       if (!apiKey) {
         vscode.window.showWarningMessage('Set your NVIDIA API Key first.');
@@ -263,13 +263,13 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showInformationMessage(`NVIDIA Agent model set to ${picked}`);
       }
     }),
-    vscode.commands.registerCommand('nvidiaAgent.refreshSkills', () => {
+    vscode.commands.registerCommand('tharun.refreshSkills', () => {
       skills = loadAntigravitySkills(
         vscode.workspace.getConfiguration('nvidiaAgent').get<string[]>('skillsPaths', [])
       );
       vscode.window.showInformationMessage(`Loaded ${skills.length} Antigravity skills.`);
     }),
-    vscode.commands.registerCommand('nvidiaAgent.generateCommit', async () => {
+    vscode.commands.registerCommand('tharun.generateCommit', async () => {
       const apiKey = await context.secrets.get(SECRET_KEY);
       if (!apiKey) return vscode.window.showWarningMessage('Set your NVIDIA API Key first.');
       const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -289,28 +289,28 @@ export function activate(context: vscode.ExtensionContext) {
       const repo = gitExt?.getAPI(1)?.repositories?.[0];
       if (repo) repo.inputBox.value = reply.replace(/^```[\s\S]*?\n|```$/g, '').trim();
     }),
-    vscode.commands.registerCommand('nvidiaAgent.explainSelection', async () => {
+    vscode.commands.registerCommand('tharun.explainSelection', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const text = editor.document.getText(editor.selection);
       if (!text) return;
-      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+      await vscode.commands.executeCommand('tharun.chatView.focus');
       activeView?.webview.postMessage({ type: 'prefill', text: `Explain this code:\n\`\`\`\n${text}\n\`\`\`` });
     }),
-    vscode.commands.registerCommand('nvidiaAgent.fixDiagnostic', async (doc: vscode.TextDocument, diag: vscode.Diagnostic) => {
-      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+    vscode.commands.registerCommand('tharun.fixDiagnostic', async (doc: vscode.TextDocument, diag: vscode.Diagnostic) => {
+      await vscode.commands.executeCommand('tharun.chatView.focus');
       const lineText = doc.lineAt(diag.range.start.line).text;
       activeView?.webview.postMessage({
         type: 'prefill',
         text: `Fix this error on line ${diag.range.start.line + 1}: "${diag.message}"\n\`\`\`\n${lineText}\n\`\`\``
       });
     }),
-    vscode.commands.registerCommand('nvidiaAgent.fixSelection', async () => {
+    vscode.commands.registerCommand('tharun.fixSelection', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const text = editor.document.getText(editor.selection);
       if (!text) return;
-      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+      await vscode.commands.executeCommand('tharun.chatView.focus');
       activeView?.webview.postMessage({ type: 'prefill', text: `Fix and refactor this code:\n\`\`\`\n${text}\n\`\`\`` });
     })
   );

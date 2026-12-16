@@ -7,7 +7,7 @@ export function registerInlineEdit(
   getModel: () => string
 ) {
   context.subscriptions.push(
-    vscode.commands.registerCommand('nvidiaAgent.inlineEdit', async () => {
+    vscode.commands.registerCommand('tharun.inlineEdit', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const apiKey = await getApiKey();
