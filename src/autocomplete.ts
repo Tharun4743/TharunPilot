@@ -4,7 +4,7 @@ const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
 export function registerInlineAutocomplete(
   context: vscode.ExtensionContext,
-  getApiKey: () => Promise<string | undefined>
+  getApiKey: () => PromiseLike<string | undefined>
 ) {
   let debounceTimer: NodeJS.Timeout | undefined;
 
