@@ -2,6 +2,7 @@
 .github/**
 src/**
 **/*.map
+media/logo.svg
 tsconfig.json
 PLAN.md
 .gitignore
