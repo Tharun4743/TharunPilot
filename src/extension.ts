@@ -60,6 +60,13 @@ export function activate(context: vscode.ExtensionContext) {
         } else if (msg.type === 'clearChat') {
           chatHistory = [];
           await context.globalState.update('nvidiaAgent.chatHistory', []);
+        } else if (msg.type === 'exportChat') {
+          const md = chatHistory
+            .filter((h) => h.role === 'user' || h.role === 'assistant')
+            .map((h) => `## ${h.role === 'user' ? 'You' : 'TK Agent'}\n\n${h.content || ''}`)
+            .join('\n\n---\n\n');
+          const doc = await vscode.workspace.openTextDocument({ language: 'markdown', content: md || '# Empty Chat' });
+          await vscode.window.showTextDocument(doc);
         } else if (msg.type === 'getContext') {
           const editor = vscode.window.activeTextEditor;
           if (!editor) {
@@ -412,6 +419,7 @@ function getWebviewHtml(): string {
     <div style="display:flex; gap:4px;">
       <button id="btn-skills" class="btn">Skills (0)</button>
       <button id="btn-key" class="btn" title="Set NVIDIA API Key">Key</button>
+      <button id="btn-export" class="btn" title="Export Chat to Markdown">Export</button>
       <button id="btn-clear" class="btn" title="Clear Chat">Clear</button>
     </div>
   </div>
@@ -619,6 +627,7 @@ function getWebviewHtml(): string {
   skillsSearch.oninput = () => renderSkills(skillsSearch.value);
   modelSelect.onchange = () => vscode.postMessage({ type: 'setModel', model: modelSelect.value });
   document.getElementById('btn-key').onclick = () => vscode.postMessage({ type: 'setApiKey' });
+  document.getElementById('btn-export').onclick = () => vscode.postMessage({ type: 'exportChat' });
   document.getElementById('btn-clear').onclick = () => { messagesEl.innerHTML = ''; vscode.postMessage({ type: 'clearChat' }); };
   stopBtn.onclick = () => { vscode.postMessage({ type: 'stopChat' }); setBusy(false); };
 
