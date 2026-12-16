@@ -13,8 +13,11 @@ export function activate(context: vscode.ExtensionContext) {
   let chatHistory: ChatMessage[] = context.globalState.get<ChatMessage[]>('nvidiaAgent.chatHistory', []);
   let activeAbort: AbortController | null = null;
 
+  let activeView: vscode.WebviewView | undefined;
+
   const provider = new (class implements vscode.WebviewViewProvider {
     resolveWebviewView(webviewView: vscode.WebviewView) {
+      activeView = webviewView;
       webviewView.webview.options = { enableScripts: true };
       webviewView.webview.html = getWebviewHtml();
 
@@ -155,11 +158,15 @@ export function activate(context: vscode.ExtensionContext) {
       const text = editor.document.getText(editor.selection);
       if (!text) return;
       await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+      activeView?.webview.postMessage({ type: 'prefill', text: `Explain this code:\n\`\`\`\n${text}\n\`\`\`` });
     }),
     vscode.commands.registerCommand('nvidiaAgent.fixSelection', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
+      const text = editor.document.getText(editor.selection);
+      if (!text) return;
       await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+      activeView?.webview.postMessage({ type: 'prefill', text: `Fix and refactor this code:\n\`\`\`\n${text}\n\`\`\`` });
     })
   );
 }
@@ -557,6 +564,9 @@ function getWebviewHtml(): string {
       d.textContent = '⚙ ' + m.log.tool + '(' + JSON.stringify(m.log.args) + ')';
       messagesEl.appendChild(d);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    } else if (m.type === 'prefill') {
+      inputEl.value = m.text;
+      inputEl.focus();
     } else if (m.type === 'token') {
       if (!streamingEl) {
         streamingEl = document.createElement('div');
