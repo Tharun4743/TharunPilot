@@ -1,0 +1,82 @@
+{
+  "name": "nvidia-agent-extension",
+  "displayName": "TK Agent",
+  "description": "Powerful AI coding agent for VS Code & Antigravity powered by NVIDIA NIM API and your configured Antigravity skills.",
+  "version": "1.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "nvidia-agent-sidebar",
+          "title": "TK Agent",
+          "icon": "$(sparkle)"
+        }
+      ]
+    },
+    "views": {
+      "nvidia-agent-sidebar": [
+        {
+          "type": "webview",
+          "id": "nvidiaAgent.chatView",
+          "name": "Agent"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "nvidiaAgent.setApiKey",
+        "title": "NVIDIA Agent: Set API Key"
+      },
+      {
+        "command": "nvidiaAgent.selectModel",
+        "title": "NVIDIA Agent: Select Model"
+      },
+      {
+        "command": "nvidiaAgent.refreshSkills",
+        "title": "NVIDIA Agent: Refresh Antigravity Skills"
+      }
+    ],
+    "configuration": {
+      "title": "NVIDIA Agent",
+      "properties": {
+        "nvidiaAgent.defaultModel": {
+          "type": "string",
+          "default": "qwen/qwen4-35b-a3b",
+          "description": "Default NVIDIA NIM model ID"
+        },
+        "nvidiaAgent.skillsPaths": {
+          "type": "array",
+          "default": [
+            "~/.gemini/config/skills",
+            "~/.agents/skills",
+            "~/.gemini/antigravity/builtin/skills"
+          ],
+          "description": "Directories to scan for Antigravity SKILL.md files"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.3"
+  }
+}

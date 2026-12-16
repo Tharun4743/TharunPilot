@@ -1,0 +1,578 @@
+import * as vscode from 'vscode';
+import { loadAntigravitySkills, AntigravitySkill } from './skillsLoader';
+import { fetchNvidiaModels, runAgentTurn, ChatMessage } from './agent';
+
+const SECRET_KEY = 'nvidiaAgent.apiKey';
+
+export function activate(context: vscode.ExtensionContext) {
+  let skills: AntigravitySkill[] = loadAntigravitySkills(
+    vscode.workspace.getConfiguration('nvidiaAgent').get<string[]>('skillsPaths', [])
+  );
+  let selectedSkillNames = new Set<string>();
+  let currentModel = vscode.workspace.getConfiguration('nvidiaAgent').get<string>('defaultModel', 'qwen/qwen4-35b-a3b');
+  let chatHistory: ChatMessage[] = context.globalState.get<ChatMessage[]>('nvidiaAgent.chatHistory', []);
+  let activeAbort: AbortController | null = null;
+
+  const provider = new (class implements vscode.WebviewViewProvider {
+    resolveWebviewView(webviewView: vscode.WebviewView) {
+      webviewView.webview.options = { enableScripts: true };
+      webviewView.webview.html = getWebviewHtml();
+
+      webviewView.webview.onDidReceiveMessage(async (msg) => {
+        if (msg.type === 'init') {
+          const apiKey = await context.secrets.get(SECRET_KEY);
+          let models = [currentModel];
+          if (apiKey) {
+            try { models = await fetchNvidiaModels(apiKey); } catch { }
+          }
+          webviewView.webview.postMessage({
+            type: 'state',
+            hasKey: Boolean(apiKey),
+            model: currentModel,
+            models,
+            skills: skills.map((s) => ({ name: s.name, description: s.description })),
+            selectedSkills: Array.from(selectedSkillNames),
+            history: chatHistory
+          });
+        } else if (msg.type === 'setModel') {
+          currentModel = msg.model;
+        } else if (msg.type === 'toggleSkill') {
+          if (selectedSkillNames.has(msg.name)) selectedSkillNames.delete(msg.name);
+          else selectedSkillNames.add(msg.name);
+        } else if (msg.type === 'setApiKey') {
+          await vscode.commands.executeCommand('nvidiaAgent.setApiKey');
+          const apiKey = await context.secrets.get(SECRET_KEY);
+          let models = [currentModel];
+          if (apiKey) {
+            try { models = await fetchNvidiaModels(apiKey); } catch { }
+          }
+          webviewView.webview.postMessage({ type: 'keyUpdated', hasKey: Boolean(apiKey), models });
+        } else if (msg.type === 'clearChat') {
+          chatHistory = [];
+          await context.globalState.update('nvidiaAgent.chatHistory', []);
+        } else if (msg.type === 'getContext') {
+          const editor = vscode.window.activeTextEditor;
+          if (!editor) {
+            webviewView.webview.postMessage({ type: 'contextData', error: 'No active file open.' });
+            return;
+          }
+          const sel = editor.selection;
+          const text = sel.isEmpty ? editor.document.getText() : editor.document.getText(sel);
+          const name = editor.document.fileName.split(/[\\/]/).pop() || 'file';
+          webviewView.webview.postMessage({ type: 'contextData', name, text: text.slice(0, 8000) });
+        } else if (msg.type === 'insertCode') {
+          const editor = vscode.window.activeTextEditor;
+          if (editor) {
+            editor.edit((eb) => eb.insert(editor.selection.active, msg.code));
+          } else {
+            const doc = await vscode.workspace.openTextDocument({ content: msg.code });
+            await vscode.window.showTextDocument(doc);
+          }
+        } else if (msg.type === 'stopChat') {
+          activeAbort?.abort();
+          activeAbort = null;
+        } else if (msg.type === 'sendChat') {
+          const apiKey = await context.secrets.get(SECRET_KEY);
+          if (!apiKey) {
+            webviewView.webview.postMessage({ type: 'error', text: 'Please click "Key" to set your NVIDIA NIM API key first.' });
+            return;
+          }
+
+          const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+          const activeFile = vscode.window.activeTextEditor?.document.uri.fsPath;
+          const activeSkills = skills.filter((s) => selectedSkillNames.has(s.name));
+          chatHistory.push({ role: 'user', content: msg.text });
+
+          activeAbort = new AbortController();
+          try {
+            const { reply, toolLogs } = await runAgentTurn({
+              apiKey,
+              model: currentModel,
+              workspaceRoot,
+              activeFile,
+              activeSkills,
+              messages: chatHistory,
+              signal: activeAbort.signal,
+              onToolCall: (log) => {
+                webviewView.webview.postMessage({ type: 'toolLog', log });
+              }
+            });
+            chatHistory.push({ role: 'assistant', content: reply });
+            await context.globalState.update('nvidiaAgent.chatHistory', chatHistory.slice(-40));
+            webviewView.webview.postMessage({ type: 'reply', text: reply, toolLogs });
+          } catch (err: any) {
+            const message = err.name === 'AbortError' ? 'Stopped.' : err.message;
+            webviewView.webview.postMessage({ type: 'error', text: message });
+          } finally {
+            activeAbort = null;
+          }
+        }
+      });
+    }
+  })();
+
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider('nvidiaAgent.chatView', provider)
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('nvidiaAgent.setApiKey', async () => {
+      const key = await vscode.window.showInputBox({
+        prompt: 'Enter your NVIDIA NIM API Key (nvapi-...)',
+        password: true,
+        ignoreFocusOut: true
+      });
+      if (key) {
+        await context.secrets.store(SECRET_KEY, key.trim());
+        vscode.window.showInformationMessage('NVIDIA API Key saved securely.');
+      }
+    }),
+    vscode.commands.registerCommand('nvidiaAgent.selectModel', async () => {
+      const apiKey = await context.secrets.get(SECRET_KEY);
+      if (!apiKey) {
+        vscode.window.showWarningMessage('Set your NVIDIA API Key first.');
+        return;
+      }
+      const models = await fetchNvidiaModels(apiKey);
+      const picked = await vscode.window.showQuickPick(models, { placeHolder: 'Select NVIDIA NIM model' });
+      if (picked) {
+        currentModel = picked;
+        vscode.window.showInformationMessage(`NVIDIA Agent model set to ${picked}`);
+      }
+    }),
+    vscode.commands.registerCommand('nvidiaAgent.refreshSkills', () => {
+      skills = loadAntigravitySkills(
+        vscode.workspace.getConfiguration('nvidiaAgent').get<string[]>('skillsPaths', [])
+      );
+      vscode.window.showInformationMessage(`Loaded ${skills.length} Antigravity skills.`);
+    })
+  );
+}
+
+export function deactivate() { }
+
+function getWebviewHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--vscode-font-family);
+    color: var(--vscode-foreground);
+    background: var(--vscode-sideBar-background);
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    font-size: 12px;
+  }
+  .header {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--vscode-panel-border);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    background: var(--vscode-sideBarSectionHeader-background, transparent);
+  }
+  select {
+    flex: 1;
+    min-width: 0;
+    background: var(--vscode-dropdown-background);
+    color: var(--vscode-dropdown-foreground);
+    border: 1px solid var(--vscode-dropdown-border);
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    outline: none;
+  }
+  .btn {
+    background: var(--vscode-button-secondaryBackground, #2a2d2e);
+    color: var(--vscode-button-secondaryForeground, #fff);
+    border: 1px solid var(--vscode-panel-border);
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-accent {
+    background: #76b900;
+    color: #000;
+    border: none;
+    font-weight: 600;
+  }
+  .btn-accent:hover { background: #86d100; }
+  .skills-drawer {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--vscode-panel-border);
+    background: var(--vscode-editor-background);
+    max-height: 180px;
+  }
+  .skills-drawer.open { display: flex; }
+  .skills-search {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--vscode-input-border);
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    font-size: 11px;
+    outline: none;
+  }
+  .skills-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    overflow-y: auto;
+  }
+  .skill-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    border: 1px solid var(--vscode-panel-border);
+    cursor: pointer;
+    opacity: 0.75;
+    transition: all 0.15s ease;
+  }
+  .skill-chip:hover { opacity: 1; border-color: #76b900; }
+  .skill-chip.active { background: #76b900; color: #000; opacity: 1; font-weight: 600; border-color: #76b900; }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    padding: 9px 11px;
+    border-radius: 8px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
+  .msg.user {
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+    align-self: flex-end;
+    max-width: 88%;
+    border-bottom-right-radius: 2px;
+  }
+  .msg.assistant {
+    background: var(--vscode-editor-background);
+    border: 1px solid var(--vscode-panel-border);
+    border-bottom-left-radius: 2px;
+  }
+  .code-wrap {
+    margin: 8px 0;
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #111113;
+  }
+  .code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    background: #1c1c20;
+    border-bottom: 1px solid var(--vscode-panel-border);
+    font-size: 10px;
+    color: var(--vscode-descriptionForeground);
+  }
+  .code-actions { display: flex; gap: 4px; }
+  .code-btn {
+    background: transparent;
+    color: var(--vscode-foreground);
+    border: 1px solid var(--vscode-panel-border);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .code-btn:hover { border-color: #76b900; color: #76b900; }
+  .msg pre {
+    padding: 8px;
+    margin: 0;
+    overflow-x: auto;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+  }
+  .msg-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(128,128,128,0.12);
+  }
+  .msg code { font-family: Consolas, monospace; font-size: 11px; background: rgba(128,128,128,0.18); padding: 1px 4px; border-radius: 3px; }
+  .msg pre code { background: transparent; padding: 0; }
+  .tool-log {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
+    padding: 4px 8px;
+    border-left: 2px solid #76b900;
+    background: rgba(118, 185, 0, 0.06);
+    border-radius: 0 4px 4px 0;
+  }
+  .thinking {
+    font-size: 11px;
+    color: #76b900;
+    padding: 4px 8px;
+    display: none;
+    align-items: center;
+    gap: 6px;
+  }
+  .thinking.active { display: flex; }
+  .input-area {
+    padding: 8px 10px;
+    border-top: 1px solid var(--vscode-panel-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  textarea {
+    width: 100%;
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    border: 1px solid var(--vscode-input-border);
+    border-radius: 6px;
+    padding: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    resize: none;
+    outline: none;
+  }
+  textarea:focus { border-color: #76b900; }
+  .input-actions { display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+  <div class="header" style="justify-content:space-between;">
+    <div style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:12px;">
+      <svg width="18" height="18" viewBox="0 0 128 128" fill="none"><rect width="128" height="128" rx="28" fill="#141417"/><rect x="4" y="4" width="120" height="120" rx="24" stroke="#76b900" stroke-width="6"/><path d="M26 42H62M44 42V88" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M74 42V88M74 65L98 42M74 65L100 88" stroke="#76b900" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>TK Agent</span>
+    </div>
+    <div style="display:flex; gap:4px;">
+      <button id="btn-skills" class="btn">Skills (0)</button>
+      <button id="btn-key" class="btn" title="Set NVIDIA API Key">Key</button>
+      <button id="btn-clear" class="btn" title="Clear Chat">Clear</button>
+    </div>
+  </div>
+  <div class="header" style="padding-top:6px; padding-bottom:6px;">
+    <select id="model-select"></select>
+  </div>
+
+  <div id="skills-drawer" class="skills-drawer">
+    <input id="skills-search" class="skills-search" type="text" placeholder="Filter Antigravity skills..." />
+    <div id="skills-list" class="skills-list"></div>
+  </div>
+
+  <div id="messages" class="messages"></div>
+  <div id="thinking" class="thinking">● Thinking...</div>
+
+  <div class="input-area">
+    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+      <button class="code-btn" onclick="quickPrompt('Explain this code clearly')">Explain</button>
+      <button class="code-btn" onclick="quickPrompt('Find and fix any bugs in this code')">Fix Bugs</button>
+      <button class="code-btn" onclick="quickPrompt('Refactor this code for better readability and performance')">Refactor</button>
+      <button class="code-btn" onclick="vscode.postMessage({type:'getContext'})">+ Active File</button>
+    </div>
+    <div id="ctx-chip" style="display:none; font-size:11px; color:#76b900;"></div>
+    <textarea id="input" rows="2" placeholder="Ask TK Agent (Enter to send, Shift+Enter for newline)..."></textarea>
+    <div class="input-actions">
+      <span id="status-hint" style="font-size:11px; opacity:0.65;">NVIDIA NIM</span>
+      <div style="display:flex; gap:6px;">
+        <button id="btn-stop" class="btn" style="display:none;">Stop</button>
+        <button id="btn-send" class="btn btn-accent">Send</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const vscode = acquireVsCodeApi();
+  const modelSelect = document.getElementById('model-select');
+  const skillsDrawer = document.getElementById('skills-drawer');
+  const skillsList = document.getElementById('skills-list');
+  const skillsSearch = document.getElementById('skills-search');
+  const btnSkills = document.getElementById('btn-skills');
+  const messagesEl = document.getElementById('messages');
+  const thinkingEl = document.getElementById('thinking');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('btn-send');
+  const stopBtn = document.getElementById('btn-stop');
+
+  let allSkills = [];
+  let selectedSkills = new Set();
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  let codeStore = [];
+  let attachedContext = null;
+  window.copyCode = (idx, btn) => {
+    navigator.clipboard.writeText(codeStore[idx] || '');
+    if (btn) { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy', 1200); }
+  };
+  window.insertCode = (idx, btn) => {
+    vscode.postMessage({ type: 'insertCode', code: codeStore[idx] || '' });
+    if (btn) { btn.textContent = 'Inserted!'; setTimeout(() => btn.textContent = 'Insert', 1200); }
+  };
+  window.copyMsg = (btn, idx) => {
+    navigator.clipboard.writeText(codeStore[idx] || '');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1200);
+  };
+  window.quickPrompt = (text) => {
+    inputEl.value = text;
+    inputEl.focus();
+  };
+
+  function formatText(text) {
+    const blocks = [];
+    let processed = text.replace(/\`\`\`(\\w*)\\r?\\n([\\s\\S]*?)\`\`\`/g, (_, lang, code) => {
+      const idx = codeStore.length;
+      codeStore.push(code.trimEnd());
+      const token = '@@CODEBLOCK_' + idx + '@@';
+      blocks.push({ token, html: '<div class="code-wrap"><div class="code-head"><span>' + escapeHtml(lang || 'code') + '</span><div class="code-actions"><button class="code-btn" onclick="copyCode(' + idx + ', this)">Copy</button><button class="code-btn" onclick="insertCode(' + idx + ', this)">Insert</button></div></div><pre><code>' + escapeHtml(code.trimEnd()) + '</code></pre></div>' });
+      return token;
+    });
+
+    let html = escapeHtml(processed);
+    html = html.replace(/^### (.*)$/gm, '<strong style="font-size:12px;">$1</strong>');
+    html = html.replace(/^## (.*)$/gm, '<strong style="font-size:13px;">$1</strong>');
+    html = html.replace(/^# (.*)$/gm, '<strong style="font-size:14px;">$1</strong>');
+    html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+    html = html.replace(/\`([^\`]+)\`/g, '<code>$1</code>');
+    html = html.replace(/\\n/g, '<br/>');
+    for (const b of blocks) {
+      html = html.replace(b.token, b.html);
+    }
+    return html;
+  }
+
+  function addMsg(role, text) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + role;
+    if (role === 'assistant') {
+      const msgIdx = codeStore.length;
+      codeStore.push(text);
+      d.innerHTML = formatText(text) + '<div class="msg-footer"><button class="code-btn" onclick="copyMsg(this, ' + msgIdx + ')">Copy</button></div>';
+    } else {
+      d.innerHTML = escapeHtml(text).replace(/\\n/g, '<br/>');
+    }
+    messagesEl.appendChild(d);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function renderSkills(filter = '') {
+    skillsList.innerHTML = '';
+    const q = filter.toLowerCase();
+    allSkills.filter(s => s.name.toLowerCase().includes(q)).forEach(s => {
+      const chip = document.createElement('span');
+      chip.className = 'skill-chip' + (selectedSkills.has(s.name) ? ' active' : '');
+      chip.textContent = s.name;
+      chip.title = s.description;
+      chip.onclick = () => {
+        if (selectedSkills.has(s.name)) selectedSkills.delete(s.name);
+        else selectedSkills.add(s.name);
+        btnSkills.textContent = 'Skills (' + selectedSkills.size + ')';
+        renderSkills(skillsSearch.value);
+        vscode.postMessage({ type: 'toggleSkill', name: s.name });
+      };
+      skillsList.appendChild(chip);
+    });
+  }
+
+  function setBusy(busy) {
+    sendBtn.disabled = busy;
+    stopBtn.style.display = busy ? 'inline-block' : 'none';
+    thinkingEl.classList.toggle('active', busy);
+  }
+
+  window.addEventListener('message', (e) => {
+    const m = e.data;
+    if (m.type === 'state' || m.type === 'keyUpdated') {
+      if (m.models) {
+        modelSelect.innerHTML = '';
+        m.models.forEach(id => {
+          const o = document.createElement('option');
+          o.value = id; o.textContent = id;
+          if (id === m.model) o.selected = true;
+          modelSelect.appendChild(o);
+        });
+      }
+      if (m.skills) {
+        allSkills = m.skills;
+        selectedSkills = new Set(m.selectedSkills || []);
+        btnSkills.textContent = 'Skills (' + selectedSkills.size + ')';
+        renderSkills();
+      }
+      if (m.history && messagesEl.children.length === 0) {
+        m.history.forEach(h => {
+          if (h.role === 'user' || h.role === 'assistant') addMsg(h.role, h.content || '');
+        });
+      }
+      if (m.type === 'state' && !m.hasKey) {
+        addMsg('assistant', 'Click "Key" above to set your NVIDIA NIM API key (nvapi-...).');
+      }
+      } else if (m.type === 'contextData') {
+        if (m.error) {
+          addMsg('assistant', m.error);
+        } else {
+          attachedContext = { name: m.name, text: m.text };
+          const chip = document.getElementById('ctx-chip');
+          chip.style.display = 'block';
+          chip.textContent = '📎 Attached: ' + m.name + ' (click to remove)';
+          chip.onclick = () => { attachedContext = null; chip.style.display = 'none'; };
+        }
+      } else if (m.type === 'toolLog') {
+      const d = document.createElement('div');
+      d.className = 'tool-log';
+      d.textContent = '⚙ ' + m.log.tool + '(' + JSON.stringify(m.log.args) + ')';
+      messagesEl.appendChild(d);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    } else if (m.type === 'reply') {
+      addMsg('assistant', m.text);
+      setBusy(false);
+    } else if (m.type === 'error') {
+      addMsg('assistant', 'Error: ' + m.text);
+      setBusy(false);
+    }
+  });
+
+  btnSkills.onclick = () => skillsDrawer.classList.toggle('open');
+  skillsSearch.oninput = () => renderSkills(skillsSearch.value);
+  modelSelect.onchange = () => vscode.postMessage({ type: 'setModel', model: modelSelect.value });
+  document.getElementById('btn-key').onclick = () => vscode.postMessage({ type: 'setApiKey' });
+  document.getElementById('btn-clear').onclick = () => { messagesEl.innerHTML = ''; vscode.postMessage({ type: 'clearChat' }); };
+  stopBtn.onclick = () => { vscode.postMessage({ type: 'stopChat' }); setBusy(false); };
+
+  function send() {
+    let text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = '';
+    addMsg('user', text);
+    if (attachedContext) {
+      text += '\\n\\n[Attached ' + attachedContext.name + ']:\\n\\\`\\\`\\\`\\n' + attachedContext.text + '\\n\\\`\\\`\\\`';
+      attachedContext = null;
+      document.getElementById('ctx-chip').style.display = 'none';
+    }
+    setBusy(true);
+    vscode.postMessage({ type: 'sendChat', text });
+  }
+  sendBtn.onclick = send;
+  inputEl.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+
+  vscode.postMessage({ type: 'init' });
+</script>
+</body>
+</html>`;
+}
