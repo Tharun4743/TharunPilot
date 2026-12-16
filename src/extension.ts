@@ -217,6 +217,26 @@ export function activate(context: vscode.ExtensionContext) {
       );
       vscode.window.showInformationMessage(`Loaded ${skills.length} Antigravity skills.`);
     }),
+    vscode.commands.registerCommand('nvidiaAgent.generateCommit', async () => {
+      const apiKey = await context.secrets.get(SECRET_KEY);
+      if (!apiKey) return vscode.window.showWarningMessage('Set your NVIDIA API Key first.');
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (!root) return;
+      const { execSync } = require('child_process');
+      let diff = '';
+      try { diff = execSync('git diff --staged', { cwd: root, encoding: 'utf8' }).trim(); } catch {}
+      if (!diff) { try { diff = execSync('git diff', { cwd: root, encoding: 'utf8' }).trim(); } catch {} }
+      if (!diff) return vscode.window.showInformationMessage('No git changes found.');
+      const { reply } = await runAgentTurn({
+        apiKey,
+        model: currentModel,
+        activeSkills: [],
+        messages: [{ role: 'user', content: `Write a concise Conventional Commit message (1 line) for this diff:\n\n${diff.slice(0, 4000)}` }]
+      });
+      const gitExt = vscode.extensions.getExtension('vscode.git')?.exports;
+      const repo = gitExt?.getAPI(1)?.repositories?.[0];
+      if (repo) repo.inputBox.value = reply.replace(/^```[\s\S]*?\n|```$/g, '').trim();
+    }),
     vscode.commands.registerCommand('nvidiaAgent.explainSelection', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
