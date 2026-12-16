@@ -179,6 +179,7 @@ export function activate(context: vscode.ExtensionContext) {
               activeFile,
               activeSkills,
               messages: chatHistory,
+              temperature: vscode.workspace.getConfiguration('nvidiaAgent').get<number>('temperature', 0.2),
               signal: activeAbort.signal,
               confirmTool: async (name, args) => {
                 const auto = vscode.workspace.getConfiguration('nvidiaAgent').get<boolean>('autoApproveTools', true);
