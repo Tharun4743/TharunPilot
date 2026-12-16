@@ -1,168 +1,172 @@
-{
-  "name": "tharun",
-  "displayName": "Tharun",
-  "description": "Powerful AI coding agent for VS Code & Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
-  "version": "1.0.8",
-  "pricing": "Free",
-  "sponsor": {
-    "url": "https://github.com/sponsors/Tharun4743"
-  },
-  "icon": "media/icon.png",
-  "publisher": "Tharun4743",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Tharun4743/TharunPilot"
-  },
-  "engines": {
-    "vscode": "^1.85.0"
-  },
-  "categories": [
-    "AI",
-    "Programming Languages",
-    "Other"
-  ],
-  "activationEvents": [
-    "onView:tharun.chatView",
-    "onStartupFinished"
-  ],
-  "main": "./out/extension.js",
-  "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "nvidia-agent-sidebar",
-          "title": "Tharun",
-          "icon": "$(sparkle)"
-        }
-      ]
-    },
-    "views": {
-      "nvidia-agent-sidebar": [
-        {
-          "type": "webview",
-          "id": "nvidiaAgent.chatView",
-          "name": "Agent"
-        }
-      ]
-    },
-    "commands": [
-      {
-        "command": "nvidiaAgent.setApiKey",
-        "title": "NVIDIA Agent: Set API Key"
-      },
-      {
-        "command": "nvidiaAgent.selectModel",
-        "title": "NVIDIA Agent: Select Model"
-      },
-      {
-        "command": "nvidiaAgent.refreshSkills",
-        "title": "NVIDIA Agent: Refresh Antigravity Skills"
-      },
-      {
-        "command": "nvidiaAgent.explainSelection",
-        "title": "Tharun: Explain Selection"
-      },
-      {
-        "command": "nvidiaAgent.fixSelection",
-        "title": "Tharun: Fix / Refactor Selection"
-      },
-      {
-        "command": "nvidiaAgent.generateCommit",
-        "title": "Tharun: Generate Commit Message",
-        "icon": "$(sparkle)"
-      },
-      {
-        "command": "nvidiaAgent.inlineEdit",
-        "title": "Tharun: Inline Edit (Ctrl+I)"
-      }
-    ],
-    "menus": {
-      "scm/title": [
-        {
-          "command": "nvidiaAgent.generateCommit",
-          "when": "scmProvider == git",
-          "group": "navigation"
-        }
-      ],
-      "editor/context": [
-        {
-          "command": "nvidiaAgent.explainSelection",
-          "when": "editorHasSelection",
-          "group": "navigation"
-        },
-        {
-          "command": "nvidiaAgent.fixSelection",
-          "when": "editorHasSelection",
-          "group": "navigation"
-        }
-      ]
-    },
-    "keybindings": [
-      {
-        "command": "nvidiaAgent.explainSelection",
-        "key": "ctrl+l",
-        "mac": "cmd+l",
-        "when": "editorTextFocus"
-      },
-      {
-        "command": "nvidiaAgent.inlineEdit",
-        "key": "ctrl+i",
-        "mac": "cmd+i",
-        "when": "editorTextFocus"
-      }
-    ],
-    "configuration": {
-      "title": "NVIDIA Agent",
-      "properties": {
-        "nvidiaAgent.defaultModel": {
-          "type": "string",
-          "default": "qwen/qwen4-35b-a3b",
-          "description": "Default NVIDIA NIM model ID"
-        },
-        "nvidiaAgent.autocompleteEnabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable inline ghost-text autocomplete"
-        },
-        "nvidiaAgent.autocompleteModel": {
-          "type": "string",
-          "default": "qwen/qwen4-35b-a3b",
-          "description": "NVIDIA NIM model ID for inline autocomplete"
-        },
-        "nvidiaAgent.autoApproveTools": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatically approve write_file, edit_file, and run_command without asking"
-        },
-        "nvidiaAgent.temperature": {
-          "type": "number",
-          "default": 0.2,
-          "minimum": 0,
-          "maximum": 1,
-          "description": "Sampling temperature for NVIDIA NIM chat completions (0 = deterministic, 1 = creative)"
-        },
-        "nvidiaAgent.skillsPaths": {
-          "type": "array",
-          "default": [
-            "~/.gemini/config/skills",
-            "~/.agents/skills",
-            "~/.gemini/antigravity/builtin/skills"
-          ],
-          "description": "Directories to scan for Antigravity SKILL.md files"
-        }
-      }
-    }
-  },
-  "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "test": "node -e \"const { loadAntigravitySkills } = require('./out/skillsLoader'); const s = loadAntigravitySkills(); console.log('Loaded skills:', s.length); if (!Array.isArray(s)) process.exit(1);\"",
-    "watch": "tsc -watch -p ./"
-  },
-  "devDependencies": {
-    "@types/node": "^20.11.0",
-    "@types/vscode": "^1.85.0",
-    "typescript": "^5.3.3"
-  }
+﻿{
+    "name":  "tharun",
+    "displayName":  "Tharun",
+    "description":  "Powerful AI coding agent for VS Code \u0026 Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
+    "version":  "1.0.9",
+    "pricing":  "Free",
+    "sponsor":  {
+                    "url":  "https://github.com/sponsors/Tharun4743"
+                },
+    "icon":  "media/icon.png",
+    "publisher":  "Tharun4743",
+    "license":  "MIT",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "https://github.com/Tharun4743/TharunPilot"
+                   },
+    "engines":  {
+                    "vscode":  "^1.85.0"
+                },
+    "categories":  [
+                       "AI",
+                       "Programming Languages",
+                       "Other"
+                   ],
+    "activationEvents":  [
+                             "onView:tharun.chatView",
+                             "onStartupFinished"
+                         ],
+    "main":  "./out/extension.js",
+    "contributes":  {
+                        "viewsContainers":  {
+                                                "activitybar":  [
+                                                                    {
+                                                                        "id":  "nvidia-agent-sidebar",
+                                                                        "title":  "Tharun",
+                                                                        "icon":  "$(sparkle)"
+                                                                    }
+                                                                ]
+                                            },
+                        "views":  {
+                                      "nvidia-agent-sidebar":  [
+                                                                   {
+                                                                       "type":  "webview",
+                                                                       "id":  "nvidiaAgent.chatView",
+                                                                       "name":  "Agent"
+                                                                   }
+                                                               ]
+                                  },
+                        "commands":  [
+                                         {
+                                             "command":  "nvidiaAgent.setApiKey",
+                                             "title":  "NVIDIA Agent: Set API Key"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.selectModel",
+                                             "title":  "NVIDIA Agent: Select Model"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.refreshSkills",
+                                             "title":  "NVIDIA Agent: Refresh Antigravity Skills"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.explainSelection",
+                                             "title":  "Tharun: Explain Selection"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.fixSelection",
+                                             "title":  "Tharun: Fix / Refactor Selection"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.generateCommit",
+                                             "title":  "Tharun: Generate Commit Message",
+                                             "icon":  "$(sparkle)"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.inlineEdit",
+                                             "title":  "Tharun: Inline Edit (Ctrl+I)"
+                                         },
+                                         {
+                                             "command":  "tharun.ask",
+                                             "title":  "Tharun: Ask in Editor"
+                                         }
+                                     ],
+                        "menus":  {
+                                      "scm/title":  [
+                                                        {
+                                                            "command":  "nvidiaAgent.generateCommit",
+                                                            "when":  "scmProvider == git",
+                                                            "group":  "navigation"
+                                                        }
+                                                    ],
+                                      "editor/context":  [
+                                                             {
+                                                                 "command":  "nvidiaAgent.explainSelection",
+                                                                 "when":  "editorHasSelection",
+                                                                 "group":  "navigation"
+                                                             },
+                                                             {
+                                                                 "command":  "nvidiaAgent.fixSelection",
+                                                                 "when":  "editorHasSelection",
+                                                                 "group":  "navigation"
+                                                             }
+                                                         ]
+                                  },
+                        "keybindings":  [
+                                            {
+                                                "command":  "nvidiaAgent.explainSelection",
+                                                "key":  "ctrl+l",
+                                                "mac":  "cmd+l",
+                                                "when":  "editorTextFocus"
+                                            },
+                                            {
+                                                "command":  "nvidiaAgent.inlineEdit",
+                                                "key":  "ctrl+i",
+                                                "mac":  "cmd+i",
+                                                "when":  "editorTextFocus"
+                                            }
+                                        ],
+                        "configuration":  {
+                                              "title":  "NVIDIA Agent",
+                                              "properties":  {
+                                                                 "nvidiaAgent.defaultModel":  {
+                                                                                                  "type":  "string",
+                                                                                                  "default":  "qwen/qwen4-35b-a3b",
+                                                                                                  "description":  "Default NVIDIA NIM model ID"
+                                                                                              },
+                                                                 "nvidiaAgent.autocompleteEnabled":  {
+                                                                                                         "type":  "boolean",
+                                                                                                         "default":  true,
+                                                                                                         "description":  "Enable inline ghost-text autocomplete"
+                                                                                                     },
+                                                                 "nvidiaAgent.autocompleteModel":  {
+                                                                                                       "type":  "string",
+                                                                                                       "default":  "qwen/qwen4-35b-a3b",
+                                                                                                       "description":  "NVIDIA NIM model ID for inline autocomplete"
+                                                                                                   },
+                                                                 "nvidiaAgent.autoApproveTools":  {
+                                                                                                      "type":  "boolean",
+                                                                                                      "default":  true,
+                                                                                                      "description":  "Automatically approve write_file, edit_file, and run_command without asking"
+                                                                                                  },
+                                                                 "nvidiaAgent.temperature":  {
+                                                                                                 "type":  "number",
+                                                                                                 "default":  0.2,
+                                                                                                 "minimum":  0,
+                                                                                                 "maximum":  1,
+                                                                                                 "description":  "Sampling temperature for NVIDIA NIM chat completions (0 = deterministic, 1 = creative)"
+                                                                                             },
+                                                                 "nvidiaAgent.skillsPaths":  {
+                                                                                                 "type":  "array",
+                                                                                                 "default":  [
+                                                                                                                 "~/.gemini/config/skills",
+                                                                                                                 "~/.agents/skills",
+                                                                                                                 "~/.gemini/antigravity/builtin/skills"
+                                                                                                             ],
+                                                                                                 "description":  "Directories to scan for Antigravity SKILL.md files"
+                                                                                             }
+                                                             }
+                                          }
+                    },
+    "scripts":  {
+                    "vscode:prepublish":  "npm run compile",
+                    "compile":  "tsc -p ./",
+                    "test":  "node -e \"const { loadAntigravitySkills } = require(\u0027./out/skillsLoader\u0027); const s = loadAntigravitySkills(); console.log(\u0027Loaded skills:\u0027, s.length); if (!Array.isArray(s)) process.exit(1);\"",
+                    "watch":  "tsc -watch -p ./"
+                },
+    "devDependencies":  {
+                            "@types/node":  "^20.11.0",
+                            "@types/vscode":  "^1.85.0",
+                            "typescript":  "^5.3.3"
+                        }
 }
