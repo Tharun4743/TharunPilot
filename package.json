@@ -2,7 +2,7 @@
   "name": "tharun",
   "displayName": "Tharun",
   "description": "Powerful AI coding agent for VS Code & Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "pricing": "Free",
   "sponsor": {
     "url": "https://github.com/sponsors/Tharun4743"
