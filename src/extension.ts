@@ -148,6 +148,16 @@ export function activate(context: vscode.ExtensionContext) {
               activeSkills,
               messages: chatHistory,
               signal: activeAbort.signal,
+              confirmTool: async (name, args) => {
+                const auto = vscode.workspace.getConfiguration('nvidiaAgent').get<boolean>('autoApproveTools', true);
+                if (auto) return true;
+                const choice = await vscode.window.showWarningMessage(
+                  `TK Agent wants to run ${name}(${JSON.stringify(args).slice(0, 80)})`,
+                  'Allow',
+                  'Deny'
+                );
+                return choice === 'Allow';
+              },
               onToken: (chunk) => {
                 webviewView.webview.postMessage({ type: 'token', chunk });
               },

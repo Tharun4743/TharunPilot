@@ -228,6 +228,7 @@ export async function runAgentTurn(params: {
   activeSkills: AntigravitySkill[];
   messages: ChatMessage[];
   signal?: AbortSignal;
+  confirmTool?: (name: string, args: Record<string, any>) => Promise<boolean>;
   onToken?: (chunk: string) => void;
   onToolCall?: (log: ToolLog) => void;
 }): Promise<{ reply: string; toolLogs: ToolLog[] }> {
@@ -353,7 +354,13 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
         fnArgs = JSON.parse(tc.function.arguments || '{}');
       } catch { }
 
-      const result = await executeTool(fnName, fnArgs, params.workspaceRoot || '');
+      const isMutating = fnName === 'write_file' || fnName === 'edit_file' || fnName === 'run_command';
+      let result: string;
+      if (isMutating && params.confirmTool && !(await params.confirmTool(fnName, fnArgs))) {
+        result = `User denied ${fnName}.`;
+      } else {
+        result = await executeTool(fnName, fnArgs, params.workspaceRoot || '');
+      }
       const log: ToolLog = { tool: fnName, args: fnArgs, result: result.slice(0, 400) };
       toolLogs.push(log);
       params.onToolCall?.(log);
