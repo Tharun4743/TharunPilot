@@ -221,7 +221,7 @@ export function activate(context: vscode.ExtensionContext) {
   })();
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('tharun.chatView', provider, {
+    vscode.window.registerWebviewViewProvider('nvidiaAgent.chatView', provider, {
       webviewOptions: { retainContextWhenHidden: true }
     }),
     vscode.languages.registerCodeActionsProvider('*', {
@@ -314,11 +314,11 @@ export function activate(context: vscode.ExtensionContext) {
       if (!editor) return;
       const text = editor.document.getText(editor.selection);
       if (!text) return;
-      await vscode.commands.executeCommand('tharun.chatView.focus');
+      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
       activeView?.webview.postMessage({ type: 'prefill', text: `Explain this code:\n\`\`\`\n${text}\n\`\`\`` });
     }),
     vscode.commands.registerCommand('tharun.fixDiagnostic', async (doc: vscode.TextDocument, diag: vscode.Diagnostic) => {
-      await vscode.commands.executeCommand('tharun.chatView.focus');
+      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
       const lineText = doc.lineAt(diag.range.start.line).text;
       activeView?.webview.postMessage({
         type: 'prefill',
@@ -330,7 +330,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (!editor) return;
       const text = editor.document.getText(editor.selection);
       if (!text) return;
-      await vscode.commands.executeCommand('tharun.chatView.focus');
+      await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
       activeView?.webview.postMessage({ type: 'prefill', text: `Fix and refactor this code:\n\`\`\`\n${text}\n\`\`\`` });
     })
   );
