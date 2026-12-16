@@ -36,7 +36,7 @@ export function activate(context: vscode.ExtensionContext) {
   let activeView: vscode.WebviewView | undefined;
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   statusBar.command = 'nvidiaAgent.selectModel';
-  statusBar.text = `$(sparkle) Tharun Studio: ${currentModel.split('/').pop()}`;
+  statusBar.text = `$(sparkle) Tharun: ${currentModel.split('/').pop()}`;
   statusBar.tooltip = 'Click to switch NVIDIA NIM model';
   statusBar.show();
   context.subscriptions.push(statusBar);
@@ -525,7 +525,7 @@ function getWebviewHtml(): string {
   <div class="header" style="justify-content:space-between;">
     <div style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:12px;">
       <svg width="18" height="18" viewBox="0 0 128 128" fill="none"><rect width="128" height="128" rx="28" fill="#141417"/><rect x="4" y="4" width="120" height="120" rx="24" stroke="#76b900" stroke-width="6"/><path d="M26 42H62M44 42V88" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M74 42V88M74 65L98 42M74 65L100 88" stroke="#76b900" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Tharun Studio</span>
+      <span>Tharun</span>
     </div>
     <div style="display:flex; gap:4px;">
       <button id="btn-new" class="btn" title="New Chat">+ New</button>
@@ -559,7 +559,7 @@ function getWebviewHtml(): string {
       <button class="code-btn" onclick="vscode.postMessage({type:'getProblems'})">+ Problems</button>
     </div>
     <div id="ctx-chip" style="display:none; font-size:11px; color:#76b900;"></div>
-    <textarea id="input" rows="2" placeholder="Ask Tharun Studio (Enter to send, Shift+Enter for newline)..."></textarea>
+    <textarea id="input" rows="2" placeholder="Ask Tharun (Enter to send, Shift+Enter for newline)..."></textarea>
     <div class="input-actions">
       <span id="status-hint" style="font-size:11px; opacity:0.65;">NVIDIA NIM</span>
       <div style="display:flex; gap:6px;">
