@@ -631,6 +631,14 @@ function getWebviewHtml(): string {
   document.getElementById('btn-clear').onclick = () => { messagesEl.innerHTML = ''; vscode.postMessage({ type: 'clearChat' }); };
   stopBtn.onclick = () => { vscode.postMessage({ type: 'stopChat' }); setBusy(false); };
 
+  let reqTimestamps = [];
+  function updateRpm() {
+    const now = Date.now();
+    reqTimestamps = reqTimestamps.filter(t => now - t < 60000);
+    document.getElementById('status-hint').textContent = 'NVIDIA NIM • ' + reqTimestamps.length + '/40 RPM';
+  }
+  setInterval(updateRpm, 5000);
+
   function send() {
     let text = inputEl.value.trim();
     if (!text) return;
@@ -646,6 +654,8 @@ function getWebviewHtml(): string {
       document.getElementById('ctx-chip').style.display = 'none';
     }
     setBusy(true);
+    reqTimestamps.push(Date.now());
+    updateRpm();
     vscode.postMessage({ type: 'sendChat', text });
   }
   sendBtn.onclick = send;
