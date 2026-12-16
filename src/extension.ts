@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import { loadAntigravitySkills, AntigravitySkill } from './skillsLoader';
-import { fetchNvidiaModels, runAgentTurn, ChatMessage } from './agent';
+import { fetchNvidiaModels, runAgentTurn, ChatMessage, lastSnapshots } from './agent';
 import { registerInlineAutocomplete } from './autocomplete';
 
 const SECRET_KEY = 'nvidiaAgent.apiKey';
@@ -78,6 +79,18 @@ export function activate(context: vscode.ExtensionContext) {
         } else if (msg.type === 'clearChat') {
           chatHistory = [];
           await saveSessions();
+        } else if (msg.type === 'undoLastEdit') {
+          if (lastSnapshots.size === 0) {
+            webviewView.webview.postMessage({ type: 'error', text: 'No edits to undo.' });
+            return;
+          }
+          for (const [filePath, prev] of lastSnapshots.entries()) {
+            if (prev === null) fs.rmSync(filePath, { force: true });
+            else fs.writeFileSync(filePath, prev, 'utf8');
+          }
+          const count = lastSnapshots.size;
+          lastSnapshots.clear();
+          webviewView.webview.postMessage({ type: 'reply', text: `Reverted ${count} file(s) to pre-edit snapshot.` });
         } else if (msg.type === 'newChat') {
           activeSessionId = String(Date.now());
           chatHistory = [];
@@ -497,6 +510,7 @@ function getWebviewHtml(): string {
       <button id="btn-skills" class="btn">Skills (0)</button>
       <button id="btn-key" class="btn" title="Set NVIDIA API Key">Key</button>
       <button id="btn-export" class="btn" title="Export Chat to Markdown">Export</button>
+      <button id="btn-undo" class="btn" title="Revert Last Agent Edit">Undo</button>
       <button id="btn-clear" class="btn" title="Clear Chat">Clear</button>
     </div>
   </div>
@@ -734,6 +748,7 @@ function getWebviewHtml(): string {
   document.getElementById('btn-new').onclick = () => vscode.postMessage({ type: 'newChat' });
   document.getElementById('btn-key').onclick = () => vscode.postMessage({ type: 'setApiKey' });
   document.getElementById('btn-export').onclick = () => vscode.postMessage({ type: 'exportChat' });
+  document.getElementById('btn-undo').onclick = () => vscode.postMessage({ type: 'undoLastEdit' });
   document.getElementById('btn-clear').onclick = () => { messagesEl.innerHTML = ''; vscode.postMessage({ type: 'clearChat' }); };
   stopBtn.onclick = () => { vscode.postMessage({ type: 'stopChat' }); setBusy(false); };
 
