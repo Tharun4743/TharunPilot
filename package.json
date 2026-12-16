@@ -2,7 +2,7 @@
   "name": "tharunpilot",
   "displayName": "Tharun Pilot",
   "description": "Powerful AI coding agent for VS Code & Antigravity powered by NVIDIA NIM API and your configured Antigravity skills.",
-  "version": "2.6.0",
+  "version": "1.0.0",
   "publisher": "Tharun4743",
   "license": "MIT",
   "repository": {
