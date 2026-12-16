@@ -323,7 +323,6 @@ function getWebviewHtml(): string {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
 <style>
   * { box-sizing: border-box; }
   body {
