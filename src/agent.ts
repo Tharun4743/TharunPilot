@@ -24,6 +24,18 @@ const TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'delete_file',
+      description: 'Delete a file in the workspace.',
+      parameters: {
+        type: 'object',
+        properties: { path: { type: 'string' } },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'list_files',
       description: 'List files and folders in the workspace.',
       parameters: {
@@ -139,6 +151,14 @@ function runShell(cmd: string, cwd: string): Promise<string> {
 
 async function executeTool(name: string, args: any, workspaceRoot: string): Promise<string> {
   try {
+    if (name === 'delete_file') {
+      const target = safePath(workspaceRoot, args.path);
+      if (fs.existsSync(target) && !lastSnapshots.has(target)) {
+        lastSnapshots.set(target, fs.readFileSync(target, 'utf8'));
+      }
+      fs.rmSync(target, { force: true });
+      return `Deleted ${args.path}`;
+    }
     if (name === 'list_files') {
       const target = safePath(workspaceRoot, args.dir || '');
       const entries = fs.readdirSync(target, { withFileTypes: true })
@@ -363,7 +383,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
         fnArgs = JSON.parse(tc.function.arguments || '{}');
       } catch { }
 
-      const isMutating = fnName === 'write_file' || fnName === 'edit_file' || fnName === 'run_command';
+      const isMutating = fnName === 'write_file' || fnName === 'edit_file' || fnName === 'delete_file' || fnName === 'run_command';
       let result: string;
       if (isMutating && params.confirmTool && !(await params.confirmTool(fnName, fnArgs))) {
         result = `User denied ${fnName}.`;
