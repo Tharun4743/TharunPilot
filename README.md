@@ -1,6 +1,6 @@
 # Tharun
 
-> **Fast, lightweight AI coding agent for VS Code & Antigravity IDE**, powered by **NVIDIA NIM** and your configured **Antigravity `SKILL.md` skills**.
+> **Fast, lightweight AI coding agent for VS Code & Antigravity IDE**, supporting **any OpenAI compatible API** and your configured **Antigravity `SKILL.md` skills**.
 
 ---
 
@@ -22,8 +22,8 @@
 ## Quick Start
 
 1. Open the **Tharun** sidebar from the Activity Bar.
-2. Click **Key** and paste your NVIDIA NIM API key (`nvapi-...` from `build.nvidia.com`).
-3. Pick a model (e.g. `qwen/qwen4-35b-a3b` or `nvidia/nemotron-3.5-lightning-30b-a3b`) and start coding.
+2. Click **Key** and paste your API key (works with OpenAI, Gemini, Anthropic, Ollama, or any OpenAI compatible endpoint).
+3. Pick a model and start coding.
 
 ## Keyboard Shortcuts
 
