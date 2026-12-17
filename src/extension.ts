@@ -123,6 +123,14 @@ export function activate(context: vscode.ExtensionContext) {
           const keys = parseKeys(await context.secrets.get(SECRET_KEY));
           const masked = keys.length > 1 ? `${keys.length} keys (${keys[0].slice(0, 6)}...)` : (keys[0] ? `${keys[0].slice(0, 8)}...${keys[0].slice(-4)}` : '');
           webviewView.webview.postMessage({ type: 'apiKeyStatus', ok: keys.length > 0, masked, message: keys.length > 0 ? `Configured (${keys.length} key${keys.length > 1 ? 's' : ''})` : 'Not configured' });
+        } else if (msg.type === 'pinSession') {
+          const s = sessions.find((x) => x.id === (msg.id || activeSessionId)) as any;
+          if (s) {
+            s.pinned = !s.pinned;
+            sessions.sort((a: any, b: any) => Number(!!b.pinned) - Number(!!a.pinned));
+            await saveSessions();
+            webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((x: any) => ({ id: x.id, title: x.title, pinned: !!x.pinned })), activeSessionId, history: chatHistory });
+          }
         } else if (msg.type === 'renameSession') {
           const s = sessions.find((x) => x.id === (msg.id || activeSessionId));
           if (s && msg.title) {
@@ -1392,11 +1400,27 @@ function getWebviewHtml(): string {
     allSessions.filter(s => s.title.toLowerCase().includes(q)).forEach(s => {
       const row = document.createElement('div');
       row.className = 'history-item' + (s.id === sessionSelect.value ? ' active' : '');
-      row.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + s.title + '</span>';
-      row.onclick = () => {
+      row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:6px;';
+      const titleSpan = document.createElement('span');
+      titleSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;';
+      titleSpan.textContent = (s.pinned ? '📌 ' : '') + s.title;
+      titleSpan.onclick = () => {
         historyDrawer.classList.remove('open');
         vscode.postMessage({ type: 'switchSession', id: s.id });
       };
+      const actions = document.createElement('span');
+      actions.style.cssText = 'display:flex; gap:4px; flex-shrink:0;';
+      const pinBtn = document.createElement('button');
+      pinBtn.className = 'code-btn'; pinBtn.textContent = '📌'; pinBtn.title = s.pinned ? 'Unpin' : 'Pin';
+      pinBtn.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: 'pinSession', id: s.id }); };
+      const renBtn = document.createElement('button');
+      renBtn.className = 'code-btn'; renBtn.textContent = '✏️'; renBtn.title = 'Rename';
+      renBtn.onclick = (e) => { e.stopPropagation(); const t = prompt('Rename conversation:', s.title); if (t) vscode.postMessage({ type: 'renameSession', id: s.id, title: t }); };
+      const delBtn = document.createElement('button');
+      delBtn.className = 'code-btn'; delBtn.textContent = '🗑'; delBtn.title = 'Delete';
+      delBtn.onclick = (e) => { e.stopPropagation(); vscode.postMessage({ type: 'deleteSession', id: s.id }); };
+      actions.appendChild(pinBtn); actions.appendChild(renBtn); actions.appendChild(delBtn);
+      row.appendChild(titleSpan); row.appendChild(actions);
       historyList.appendChild(row);
     });
   }
