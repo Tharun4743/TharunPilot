@@ -35,6 +35,7 @@ function parseFrontmatter(raw: string): { name?: string; description?: string; b
 export function loadAntigravitySkills(extraPaths: string[] = []): AntigravitySkill[] {
   const home = os.homedir();
   const roots = new Set<string>([
+    path.join(__dirname, '..', 'skills'),
     path.join(home, '.gemini', 'config', 'skills'),
     path.join(home, '.agents', 'skills'),
     path.join(home, '.gemini', 'antigravity', 'builtin', 'skills'),

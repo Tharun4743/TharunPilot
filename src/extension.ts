@@ -486,6 +486,28 @@ export function activate(context: vscode.ExtensionContext) {
       activeView?.webview.postMessage({ type: 'prefill', text: `Fix and refactor this code:\n\`\`\`\n${text}\n\`\`\`` });
     })
   );
+
+  // package.json declares nvidiaAgent.* command IDs; alias them to the tharun.* implementations
+  const commandAliases: [string, string][] = [
+    ['nvidiaAgent.setApiKey', 'tharun.setApiKey'],
+    ['nvidiaAgent.selectModel', 'tharun.selectModel'],
+    ['nvidiaAgent.refreshSkills', 'tharun.refreshSkills'],
+    ['nvidiaAgent.explainSelection', 'tharun.explainSelection'],
+    ['nvidiaAgent.fixSelection', 'tharun.fixSelection'],
+    ['nvidiaAgent.generateCommit', 'tharun.generateCommit'],
+    ['nvidiaAgent.inlineEdit', 'tharun.inlineEdit']
+  ];
+  for (const [aliasId, targetId] of commandAliases) {
+    context.subscriptions.push(vscode.commands.registerCommand(aliasId, async (...args: any[]) => {
+      return vscode.commands.executeCommand(targetId, ...args);
+    }));
+  }
+
+  // Dedicated command so the Ctrl+Alt+T keybinding works even when the terminal has focus
+  // (registered in terminal.integrated.commandsToSkipShell via package.json).
+  context.subscriptions.push(vscode.commands.registerCommand('nvidiaAgent.openChat', async () => {
+    await vscode.commands.executeCommand('nvidiaAgent.chatView.focus');
+  }));
 }
 
 export function deactivate() { }
@@ -1430,6 +1452,7 @@ function getWebviewHtml(): string {
 
   const slashMenuEl = document.getElementById('slash-menu');
   const builtinCommands = [
+    { name: '/plan', desc: 'Create a step-by-step implementation plan' },
     { name: '/explain', desc: 'Explain active file or selection' },
     { name: '/fix', desc: 'Find and fix bugs' },
     { name: '/test', desc: 'Write unit tests' },
@@ -1530,10 +1553,18 @@ function getWebviewHtml(): string {
   function send() {
     let text = inputEl.value.trim();
     if (!text && attachedImages.length === 0) return;
-    if (text === '/explain') text = 'Explain the active file or selection clearly.';
-    else if (text === '/fix') text = 'Find and fix any bugs or issues in the active file or selection.';
-    else if (text === '/test') text = 'Write comprehensive unit tests for the active file or selection.';
-    else if (text === '/commit') text = 'Run git diff and generate a concise Conventional Commit message.';
+    const slashMap = {
+      '/plan': 'Create a clear, step-by-step implementation plan for the following request. Do not write code yet, just the plan:',
+      '/explain': 'Explain the active file or selection clearly.',
+      '/fix': 'Find and fix any bugs or issues in the active file or selection.',
+      '/test': 'Write comprehensive unit tests for the active file or selection.',
+      '/commit': 'Run git diff and generate a concise Conventional Commit message.'
+    };
+    const slashMatch = text.match(/^(\\/\\S+)\\s*([\\s\\S]*)$/);
+    if (slashMatch && slashMap[slashMatch[1]]) {
+      const rest = slashMatch[2].trim();
+      text = slashMap[slashMatch[1]] + (rest ? '\\n\\n' + rest : '');
+    }
     inputEl.value = '';
     const imgs = attachedImages.slice();
     attachedImages = [];

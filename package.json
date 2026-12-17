@@ -2,7 +2,7 @@
     "name":  "tharun",
     "displayName":  "Tharun",
     "description":  "Powerful AI coding agent for VS Code \u0026 Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
-    "version":  "1.0.23",
+    "version":  "1.0.24",
     "pricing":  "Free",
     "sponsor":  {
                     "url":  "https://github.com/sponsors/Tharun4743"
@@ -100,6 +100,10 @@
                                          {
                                              "command":  "tharun.ask",
                                              "title":  "Tharun: Ask in Editor"
+                                         },
+                                         {
+                                             "command":  "nvidiaAgent.openChat",
+                                             "title":  "Tharun: Open Chat (Ctrl+Alt+T)"
                                          }
                                      ],
                         "menus":  {
@@ -137,11 +141,14 @@
                                                 "when":  "editorTextFocus"
                                             },
                                             {
-                                                "command":  "nvidiaAgent.chatView.focus",
+                                                "command":  "nvidiaAgent.openChat",
                                                 "key":  "ctrl+alt+t",
                                                 "mac":  "cmd+alt+t"
                                             }
                                         ],
+                        "terminal.integrated.commandsToSkipShell":  [
+                                                "nvidiaAgent.openChat"
+                                            ],
                         "configuration":  {
                                               "title":  "Tharun",
                                               "properties":  {
