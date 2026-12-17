@@ -286,13 +286,20 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
   const convo: ChatMessage[] = [{ role: 'system', content: systemPrompt }, ...params.messages];
   const toolLogs: ToolLog[] = [];
 
-  const fallbackModels = [
-    params.model,
-    'qwen/qwen4-35b-a3b',
-    'nvidia/nemotron-3.5-lightning-30b-a3b',
-    'z-ai/glm-5.3-flash',
-    'minimaxai/minimax-m3.1-flash'
-  ].filter((v, i, a) => a.indexOf(v) === i);
+  const isGemini = getProviderBaseUrl(params.apiKey).includes('generativelanguage.googleapis.com');
+  const fallbackModels = isGemini
+    ? [
+        params.model.includes('gemini') ? params.model : 'gemini-2.5-flash',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash'
+      ].filter((v, i, a) => a.indexOf(v) === i)
+    : [
+        params.model,
+        'qwen/qwen4-35b-a3b',
+        'nvidia/nemotron-3.5-lightning-30b-a3b',
+        'z-ai/glm-5.3-flash',
+        'minimaxai/minimax-m3.1-flash'
+      ].filter((v, i, a) => a.indexOf(v) === i);
 
   for (let step = 0; step < 60; step++) {
     let response: Response | null = null;

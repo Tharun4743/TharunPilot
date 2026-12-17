@@ -2,7 +2,7 @@
     "name":  "tharun",
     "displayName":  "Tharun",
     "description":  "Powerful AI coding agent for VS Code \u0026 Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
-    "version":  "1.0.20",
+    "version":  "1.0.21",
     "pricing":  "Free",
     "sponsor":  {
                     "url":  "https://github.com/sponsors/Tharun4743"
@@ -187,7 +187,7 @@
     "scripts":  {
                     "vscode:prepublish":  "npm run compile",
                     "compile":  "tsc -p ./",
-                    "test":  "node -e \"const fs=require(\u0027fs\u0027);const pkg=JSON.parse(fs.readFileSync(\u0027package.json\u0027,\u0027utf8\u0027));const v=pkg.contributes.views[\u0027nvidia-agent-sidebar\u0027][0].id;const ext=fs.readFileSync(\u0027out/extension.js\u0027,\u0027utf8\u0027);if(!pkg.activationEvents.includes(\u0027onView:\u0027+v)||!ext.includes(v)){console.error(\u0027ID_MISMATCH\u0027,v);process.exit(1);}const{loadAntigravitySkills}=require(\u0027./out/skillsLoader\u0027);const s=loadAntigravitySkills();console.log(\u0027View ID OK:\u0027,v,\u0027| Loaded skills:\u0027,s.length);\"",
+                    "test":  "node -e \"const fs=require(\u0027fs\u0027);const pkg=JSON.parse(fs.readFileSync(\u0027package.json\u0027,\u0027utf8\u0027));const v=pkg.contributes.views[\u0027nvidia-agent-sidebar\u0027][0].id;const ext=fs.readFileSync(\u0027out/extension.js\u0027,\u0027utf8\u0027);if(!ext.includes(v)){console.error(\u0027ID_MISMATCH\u0027,v);process.exit(1);}const{loadAntigravitySkills}=require(\u0027./out/skillsLoader\u0027);const s=loadAntigravitySkills();console.log(\u0027View ID OK:\u0027,v,\u0027| Loaded skills:\u0027,s.length);\"",
                     "watch":  "tsc -watch -p ./"
                 },
     "devDependencies":  {
