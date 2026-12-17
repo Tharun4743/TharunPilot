@@ -3,6 +3,7 @@ import * as path from 'path';
 import { exec } from 'child_process';
 import { AntigravitySkill } from './skillsLoader';
 import { startCommand, listTasks, getTaskStatus, sendTaskInput, killTask } from './terminalManager';
+import { redactSecrets } from './security';
 
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
@@ -403,7 +404,14 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
         fnArgs = JSON.parse(tc.function.arguments || '{}');
       } catch { }
 
-      const result = await executeTool(fnName, fnArgs, params.workspaceRoot || '');
+      let result = '';
+      if ((fnName === 'write_file' || fnName === 'edit_file' || fnName === 'run_command') && params.confirmTool) {
+        const ok = await params.confirmTool(fnName, fnArgs);
+        if (!ok) result = 'Denied by user.';
+      }
+      if (!result) {
+        result = redactSecrets(await executeTool(fnName, fnArgs, params.workspaceRoot || ''));
+      }
       const log: ToolLog = { tool: fnName, args: fnArgs, result: result.slice(0, 400) };
       toolLogs.push(log);
       params.onToolCall?.(log);

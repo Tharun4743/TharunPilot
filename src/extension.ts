@@ -9,13 +9,13 @@ import { resolveContextMention } from './contextProviders';
 
 const SECRET_KEY = 'tharun.apiKey';
 const usageStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-usageStatusBar.text = '$(pulse) Tharun: 0 RPM | 0 tok';
+usageStatusBar.text = '$(pulse) Tharun: 0 RPM | 0 / 128,000 tok';
 usageStatusBar.tooltip = 'Tharun session RPM & token usage';
 usageStatusBar.show();
 
 function updateUsageStatusBar() {
   const { rpm, promptTokens, completionTokens, totalTokens } = getUsageStats();
-  usageStatusBar.text = `$(pulse) Tharun: ${rpm} RPM | ${totalTokens.toLocaleString()} tok`;
+  usageStatusBar.text = `$(pulse) Tharun: ${rpm} RPM | ${totalTokens.toLocaleString()} / 128,000 tok`;
   usageStatusBar.tooltip = `Requests/min: ${rpm}\nPrompt: ${promptTokens.toLocaleString()} | Completion: ${completionTokens.toLocaleString()} | Total: ${totalTokens.toLocaleString()}`;
 }
 
@@ -112,7 +112,8 @@ export function activate(context: vscode.ExtensionContext) {
           }
           await context.secrets.store(SECRET_KEY, keys.join('\n'));
           const masked = keys.length > 1 ? `${keys.length} keys (${keys[0].slice(0, 6)}...)` : `${keys[0].slice(0, 8)}...${keys[0].slice(-4)}`;
-          const models = await fetchNvidiaModels(keys[0]);
+          let models: string[] = [];
+          try { models = await fetchNvidiaModels(keys[0]); } catch { }
           webviewView.webview.postMessage({ type: 'apiKeyStatus', ok: true, masked, message: `Saved ${keys.length} API key(s) with load balancing.` });
           webviewView.webview.postMessage({ type: 'keyUpdated', hasKey: true, models, model: currentModel });
         } else if (msg.type === 'getApiKeyStatus') {
@@ -142,8 +143,9 @@ export function activate(context: vscode.ExtensionContext) {
         } else if (msg.type === 'openFile') {
           const targetPath = String(msg.path || '');
           const wsRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
-          const abs = path.isAbsolute(targetPath) ? targetPath : path.join(wsRoot, targetPath);
-          if (fs.existsSync(abs)) {
+          const abs = path.resolve(path.isAbsolute(targetPath) ? targetPath : path.join(wsRoot, targetPath));
+          const rootResolved = path.resolve(wsRoot);
+          if (wsRoot && (abs === rootResolved || abs.startsWith(rootResolved + path.sep)) && fs.existsSync(abs)) {
             const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(abs));
             await vscode.window.showTextDocument(doc);
           }
@@ -212,7 +214,8 @@ export function activate(context: vscode.ExtensionContext) {
           await saveSessions();
           webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((s) => ({ id: s.id, title: s.title })), activeSessionId, history: chatHistory });
         } else if (msg.type === 'deleteSession') {
-          sessions = sessions.filter((s) => s.id !== activeSessionId);
+          const targetId = msg.id || activeSessionId;
+          sessions = sessions.filter((s) => s.id !== targetId);
           if (sessions.length === 0) {
             activeSessionId = String(Date.now());
             sessions.push({ id: activeSessionId, title: 'New Chat', messages: [] });
@@ -933,7 +936,7 @@ function getWebviewHtml(): string {
         <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
           <button id="btn-plus" class="code-btn" title="Attach context or image" style="border-radius:50%; width:24px; height:24px; padding:0; font-size:14px; flex-shrink:0; border-color:#292929; color:#A0A0A0;">+</button>
           <select id="model-select" style="max-width:180px; background:transparent; color:#A0A0A0; border:none; font-size:11px; padding:2px 4px; outline:none;"></select>
-          <span id="usage-pill" style="font-size:11px; color:#777; white-space:nowrap; margin-left:4px;">0 RPM • 0 tok</span>
+          <span id="usage-pill" style="font-size:11px; color:#777; white-space:nowrap; margin-left:4px;">0 RPM • 0 / 128,000 tok</span>
           <span id="status-hint" style="display:none;"></span>
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
@@ -1308,7 +1311,7 @@ function getWebviewHtml(): string {
       setBusy(false);
     } else if (m.type === 'usageStats') {
       const up = document.getElementById('usage-pill');
-      if (up) up.textContent = (m.rpm || 0) + ' RPM • ' + Number(m.totalTokens || 0).toLocaleString() + ' tok';
+      if (up) up.textContent = (m.rpm || 0) + ' RPM • ' + Number(m.totalTokens || 0).toLocaleString() + ' / 128,000 tok';
     } else if (m.type === 'apiKeyStatus') {
       document.getElementById('key-status-badge').textContent = m.ok ? (m.masked || 'Configured') : 'Not configured';
       document.getElementById('key-status-badge').style.color = m.ok ? '#76b900' : '#f28b82';
