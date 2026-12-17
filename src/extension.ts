@@ -25,14 +25,11 @@ export function activate(context: vscode.ExtensionContext) {
   );
   let selectedSkillNames = new Set<string>(context.globalState.get<string[]>('tharun.selectedSkills', []));
   let currentModel = vscode.workspace.getConfiguration('nvidiaAgent').get<string>('defaultModel', 'qwen/qwen4-35b-a3b');
-  let sessions: { id: string; title: string; messages: ChatMessage[] }[] = context.globalState.get('tharun.sessions', []);
-  let activeSessionId: string = context.globalState.get('tharun.activeSessionId', '');
+  let sessions: { id: string; title: string; messages: ChatMessage[] }[] = context.workspaceState.get('tharun.sessions', []);
+  let activeSessionId: string = context.workspaceState.get('tharun.activeSessionId', '');
   if (!activeSessionId || !sessions.find((s) => s.id === activeSessionId)) {
-    const legacy = context.globalState.get<ChatMessage[]>('tharun.chatHistory', []);
     activeSessionId = String(Date.now());
-    const first = legacy[0]?.content;
-    const title = typeof first === 'string' ? first.slice(0, 28) : 'New Chat';
-    sessions.unshift({ id: activeSessionId, title, messages: legacy });
+    sessions.unshift({ id: activeSessionId, title: 'New Chat', messages: [] });
   }
   let chatHistory: ChatMessage[] = sessions.find((s) => s.id === activeSessionId)?.messages || [];
   const saveSessions = async () => {
@@ -44,8 +41,8 @@ export function activate(context: vscode.ExtensionContext) {
         s.title = typeof c === 'string' ? c.slice(0, 28) : 'Image Chat';
       }
     }
-    await context.globalState.update('tharun.sessions', sessions.slice(0, 20));
-    await context.globalState.update('tharun.activeSessionId', activeSessionId);
+    await context.workspaceState.update('tharun.sessions', sessions.slice(0, 20));
+    await context.workspaceState.update('tharun.activeSessionId', activeSessionId);
   };
   let activeAbort: AbortController | null = null;
   let keyCursor = 0;
@@ -122,6 +119,34 @@ export function activate(context: vscode.ExtensionContext) {
           const keys = parseKeys(await context.secrets.get(SECRET_KEY));
           const masked = keys.length > 1 ? `${keys.length} keys (${keys[0].slice(0, 6)}...)` : (keys[0] ? `${keys[0].slice(0, 8)}...${keys[0].slice(-4)}` : '');
           webviewView.webview.postMessage({ type: 'apiKeyStatus', ok: keys.length > 0, masked, message: keys.length > 0 ? `Configured (${keys.length} key${keys.length > 1 ? 's' : ''})` : 'Not configured' });
+        } else if (msg.type === 'renameSession') {
+          const s = sessions.find((x) => x.id === (msg.id || activeSessionId));
+          if (s && msg.title) {
+            s.title = String(msg.title).trim().slice(0, 48) || s.title;
+            await saveSessions();
+            webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((x) => ({ id: x.id, title: x.title })), activeSessionId, history: chatHistory });
+          }
+        } else if (msg.type === 'exportSession') {
+          const s = sessions.find((x) => x.id === activeSessionId);
+          const md = `# ${s?.title || 'Conversation'} (${activeSessionId})\n\n` + chatHistory.map((m) => `### ${m.role.toUpperCase()}\n${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`).join('\n\n---\n\n');
+          const doc = await vscode.workspace.openTextDocument({ content: md, language: 'markdown' });
+          await vscode.window.showTextDocument(doc);
+        } else if (msg.type === 'compactSession') {
+          if (chatHistory.length > 6) {
+            const kept = chatHistory.slice(-6);
+            const summaryMsg: ChatMessage = { role: 'assistant', content: `[Compacted ${chatHistory.length - 6} earlier messages to save context]` };
+            chatHistory = [summaryMsg, ...kept];
+            await saveSessions();
+            webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((x) => ({ id: x.id, title: x.title })), activeSessionId, history: chatHistory });
+          }
+        } else if (msg.type === 'openFile') {
+          const targetPath = String(msg.path || '');
+          const wsRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
+          const abs = path.isAbsolute(targetPath) ? targetPath : path.join(wsRoot, targetPath);
+          if (fs.existsSync(abs)) {
+            const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(abs));
+            await vscode.window.showTextDocument(doc);
+          }
         } else if (msg.type === 'rejectFileChange') {
           const targetPath = String(msg.path || '');
           for (let i = turnCheckpoints.length - 1; i >= 0; i--) {
@@ -647,12 +672,14 @@ function getWebviewHtml(): string {
   .msg {
     padding: 9px 11px;
     border-radius: 8px;
-    line-height: 1.45;
+    font-size: 13px;
+    line-height: 1.55;
+    font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
     word-break: break-word;
   }
   .msg.user {
-    background: var(--vscode-button-background);
-    color: var(--vscode-button-foreground);
+    background: #14532d;
+    color: #f0fdf4;
     align-self: flex-end;
     max-width: 88%;
     border-bottom-right-radius: 2px;
@@ -661,6 +688,24 @@ function getWebviewHtml(): string {
     background: var(--vscode-editor-background);
     border: 1px solid var(--vscode-panel-border);
     border-bottom-left-radius: 2px;
+  }
+  .msg.assistant code {
+    background: #1f1f1f;
+    color: #e8c574;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .msg.assistant strong {
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .msg.assistant ul, .msg.assistant ol {
+    margin: 6px 0;
+    padding-left: 18px;
+  }
+  .msg.assistant li {
+    margin: 3px 0;
   }
   .code-wrap {
     margin: 8px 0;
@@ -934,9 +979,21 @@ function getWebviewHtml(): string {
     html = html.replace(/^### (.*)$/gm, '<strong style="font-size:12px;">$1</strong>');
     html = html.replace(/^## (.*)$/gm, '<strong style="font-size:13px;">$1</strong>');
     html = html.replace(/^# (.*)$/gm, '<strong style="font-size:14px;">$1</strong>');
+    html = html.replace(/^---+$/gm, '<hr style="border:none; border-top:1px solid #2a2a2e; margin:8px 0;"/>');
     html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
     html = html.replace(/\\*([^*\\n]+)\\*/g, '<em>$1</em>');
     html = html.replace(/\`([^\`]+)\`/g, '<code>$1</code>');
+    html = html.replace(/((?:^\\|.+\\|\\r?\\n?)+)/gm, (tbl) => {
+      const rows = tbl.trim().split(/\\r?\\n/).filter(r => r.trim().startsWith('|'));
+      if (rows.length < 2 || !/^\\|[\\s:-|]+\\|$/.test(rows[1].trim())) return tbl;
+      const parseRow = (r) => r.trim().replace(/^\\||\\|$/g, '').split('|').map(c => c.trim());
+      const ths = parseRow(rows[0]).map(c => '<th style="text-align:left; padding:6px 8px; border:1px solid #2a2a2e; background:#16161a; color:#fff;">' + c + '</th>').join('');
+      const trs = rows.slice(2).map(r => '<tr>' + parseRow(r).map(c => '<td style="padding:6px 8px; border:1px solid #2a2a2e; vertical-align:top;">' + c + '</td>').join('') + '</tr>').join('');
+      return '<table style="width:100%; border-collapse:collapse; margin:8px 0; font-size:12px;"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
+    });
+    html = html.replace(/^[\\-\\*] (.*)$/gm, '<li>$1</li>');
+    html = html.replace(/(<li>[\\s\\S]*?<\\/li>)(?:\\r?\\n(?=<li))?/g, '$1');
+    html = html.replace(/((?:<li>.*?<\\/li>\\r?\\n?)+)/g, '<ul>$1</ul>');
     html = html.replace(/\\n/g, '<br/>');
     for (const b of blocks) {
       html = html.replace(b.token, b.html);
@@ -950,9 +1007,11 @@ function getWebviewHtml(): string {
     if (role === 'assistant') {
       const msgIdx = codeStore.length;
       codeStore.push(text);
-      d.innerHTML = formatText(text) + '<div class="msg-footer"><button class="code-btn" onclick="copyMsg(this, ' + msgIdx + ')">Copy</button></div>';
+      d.innerHTML = formatText(text) + '<div class="msg-footer" style="display:flex; align-items:center; gap:8px; margin-top:6px;"><button class="code-btn" title="Copy" style="border:none; padding:2px; color:#888; display:inline-flex; align-items:center;" onclick="copyMsg(this, ' + msgIdx + ')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>';
     } else {
-      d.innerHTML = escapeHtml(text).replace(/\\n/g, '<br/>');
+      const msgIdx = codeStore.length;
+      codeStore.push(text);
+      d.innerHTML = escapeHtml(text).replace(/\\n/g, '<br/>') + '<div class="msg-footer" style="display:flex; justify-content:flex-end; margin-top:4px;"><button class="code-btn" title="Copy" style="border:none; padding:2px; color:rgba(240,253,244,0.75); display:inline-flex; align-items:center;" onclick="copyMsg(this, ' + msgIdx + ')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>';
     }
     messagesEl.appendChild(d);
     messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -1172,7 +1231,9 @@ function getWebviewHtml(): string {
         m.fileChanges.forEach(fc => {
           const row = document.createElement('div');
           row.className = 'file-change-row';
-          row.innerHTML = '<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + fc.rel + '">' + fc.name + ' <span style="color:#76b900;">+' + fc.added + '</span> <span style="color:#f28b82;">-' + fc.removed + '</span></span>';
+          row.innerHTML = '<span style="display:flex; align-items:center; gap:6px; overflow:hidden; white-space:nowrap;" title="' + fc.rel + '"><span class="fc-open" style="background:#1f1f1f; border:1px solid #2e2e2e; border-radius:4px; padding:1px 6px; cursor:pointer; color:#e5e5e5; overflow:hidden; text-overflow:ellipsis;">' + fc.name + '</span> <span style="color:#4ade80; font-weight:600;">+' + fc.added + '</span> <span style="color:#f87171; font-weight:600;">-' + fc.removed + '</span></span>';
+          const openEl = row.querySelector('.fc-open');
+          if (openEl) openEl.onclick = () => vscode.postMessage({ type: 'openFile', path: fc.path });
           const rBtns = document.createElement('div');
           rBtns.style.cssText = 'display:flex; gap:4px; flex-shrink:0;';
           const rev = document.createElement('button');
