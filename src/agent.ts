@@ -218,6 +218,22 @@ export async function fetchNvidiaModels(apiKey: string): Promise<string[]> {
   ];
 }
 
+const requestTimestamps: number[] = [];
+const sessionTokens = { prompt: 0, completion: 0, total: 0 };
+
+export function getUsageStats() {
+  const cutoff = Date.now() - 60_000;
+  while (requestTimestamps.length > 0 && requestTimestamps[0] < cutoff) {
+    requestTimestamps.shift();
+  }
+  return {
+    rpm: requestTimestamps.length,
+    promptTokens: sessionTokens.prompt,
+    completionTokens: sessionTokens.completion,
+    totalTokens: sessionTokens.total
+  };
+}
+
 export async function runAgentTurn(params: {
   apiKey: string;
   apiKeys?: string[];
@@ -268,13 +284,14 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
     'minimaxai/minimax-m3.1-flash'
   ].filter((v, i, a) => a.indexOf(v) === i);
 
-  for (let step = 0; step < 10; step++) {
+  for (let step = 0; step < 30; step++) {
     let response: Response | null = null;
     let lastErr: any = null;
     for (const candidateModel of fallbackModels) {
       response = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
+          requestTimestamps.push(Date.now());
           response = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
             method: 'POST',
             signal: params.signal,
@@ -338,6 +355,11 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
     }
 
     const data: any = await response.json();
+    if (data.usage) {
+      sessionTokens.prompt += Number(data.usage.prompt_tokens || 0);
+      sessionTokens.completion += Number(data.usage.completion_tokens || 0);
+      sessionTokens.total += Number(data.usage.total_tokens || 0);
+    }
     const msg = data.choices?.[0]?.message;
     if (!msg) throw new Error('Empty response from NVIDIA API');
 

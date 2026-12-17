@@ -2,12 +2,22 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { loadAntigravitySkills, AntigravitySkill } from './skillsLoader';
-import { fetchNvidiaModels, runAgentTurn, ChatMessage, lastSnapshots } from './agent';
+import { fetchNvidiaModels, runAgentTurn, ChatMessage, lastSnapshots, getUsageStats } from './agent';
 import { registerInlineAutocomplete } from './autocomplete';
 import { registerInlineEdit } from './inlineEdit';
 import { resolveContextMention } from './contextProviders';
 
 const SECRET_KEY = 'tharun.apiKey';
+const usageStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+usageStatusBar.text = '$(pulse) Tharun: 0 RPM | 0 tok';
+usageStatusBar.tooltip = 'Tharun session RPM & token usage';
+usageStatusBar.show();
+
+function updateUsageStatusBar() {
+  const { rpm, promptTokens, completionTokens, totalTokens } = getUsageStats();
+  usageStatusBar.text = `$(pulse) Tharun: ${rpm} RPM | ${totalTokens.toLocaleString()} tok`;
+  usageStatusBar.tooltip = `Requests/min: ${rpm}\nPrompt: ${promptTokens.toLocaleString()} | Completion: ${completionTokens.toLocaleString()} | Total: ${totalTokens.toLocaleString()}`;
+}
 
 export function activate(context: vscode.ExtensionContext) {
   let skills: AntigravitySkill[] = loadAntigravitySkills(
@@ -309,6 +319,7 @@ export function activate(context: vscode.ExtensionContext) {
                 webviewView.webview.postMessage({ type: 'toolLog', log });
               }
             });
+            updateUsageStatusBar();
             turnCheckpoints.push({ historyIndex: turnStartIdx, snapshots: new Map(lastSnapshots) });
             const turnIndex = turnCheckpoints.length - 1;
             const fileChanges = Array.from(lastSnapshots.entries()).map(([filePath, prev]) => {
