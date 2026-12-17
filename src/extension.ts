@@ -52,7 +52,15 @@ export function activate(context: vscode.ExtensionContext) {
   const pendingApprovals = new Map<string, (ok: boolean) => void>();
   let keyCursor = 0;
   const parseKeys = (raw?: string) => (raw || '').split(/[\r\n,]+/).map((k) => k.trim()).filter(Boolean);
-  const turnCheckpoints: Array<{ historyIndex: number; snapshots: Map<string, string | null> }> = [];
+  const savedCp = context.workspaceState.get<Array<{ historyIndex: number; snapshots: [string, string | null][] }>>('tharun.checkpoints', []);
+  const turnCheckpoints: Array<{ historyIndex: number; snapshots: Map<string, string | null> }> = savedCp.map((c) => ({
+    historyIndex: c.historyIndex,
+    snapshots: new Map(c.snapshots || [])
+  }));
+  const saveCheckpoints = () => context.workspaceState.update(
+    'tharun.checkpoints',
+    turnCheckpoints.slice(-15).map((c) => ({ historyIndex: c.historyIndex, snapshots: Array.from(c.snapshots.entries()) }))
+  );
 
   let activeView: vscode.WebviewView | undefined;
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
@@ -215,6 +223,7 @@ export function activate(context: vscode.ExtensionContext) {
             }
           }
           turnCheckpoints.length = idx;
+          await saveCheckpoints();
           chatHistory.length = Math.max(0, targetHistoryIndex);
           await saveSessions();
           webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((s) => ({ id: s.id, title: s.title })), activeSessionId, history: chatHistory });
@@ -411,6 +420,7 @@ export function activate(context: vscode.ExtensionContext) {
             updateUsageStatusBar(apiKey, currentModel);
             webviewView.webview.postMessage({ type: 'usageStats', ...getUsageStats(apiKey) });
             turnCheckpoints.push({ historyIndex: turnStartIdx, snapshots: new Map(lastSnapshots) });
+            await saveCheckpoints();
             const turnIndex = turnCheckpoints.length - 1;
             const fileChanges = Array.from(lastSnapshots.entries()).map(([filePath, prev]) => {
               const prevLines = prev ? prev.split(/\r?\n/).length : 0;
@@ -886,7 +896,7 @@ function getWebviewHtml(): string {
   .slash-menu { position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 6px; background: var(--vscode-editorWidget-background, #1e1e1e); border: 1px solid var(--vscode-panel-border); border-radius: 8px; padding: 4px; display: none; flex-direction: column; max-height: 180px; overflow-y: auto; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
   .slash-menu.open { display: flex; }
   .slash-item { padding: 5px 8px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
-  #model-select option, #model-select optgroup { background: var(--vscode-dropdown-background, #141414); color: var(--vscode-dropdown-foreground, #E5E5E5); }
+  #model-select option, #model-select optgroup, #mode-select option { background: var(--vscode-dropdown-background, #141414); color: var(--vscode-dropdown-foreground, #E5E5E5); }
   #model-select optgroup { color: #76b900; font-weight: 600; }
   .slash-item:hover, .slash-item.active { background: rgba(118, 185, 0, 0.22); }
   .send-circle { width: 28px; height: 28px; border-radius: 50%; border: none; background: #76b900; color: #090909; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
@@ -1079,7 +1089,7 @@ function getWebviewHtml(): string {
     html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
     html = html.replace(/\\*([^*\\n]+)\\*/g, '<em>$1</em>');
     html = html.replace(/\`([^\`]+)\`/g, (_, code) => {
-      if ((code.includes('/') || code.includes('\\\\') || /\\.(ts|tsx|js|jsx|json|md|py|css|html|svg|png|yml|yaml|txt)$/i.test(code.trim())) && !code.includes(' ')) {
+      if ((code.includes('/') || code.includes('\\\\') || /\\.(ts|tsx|js|jsx|json|md|py|css|html|svg|png|yml|yaml|txt)$/i.test(code.trim())) && !code.includes(' ') && !code.includes('*')) {
         return '<code class="file-link" data-path="' + code.trim() + '" style="cursor:pointer; color:#60a5fa; text-decoration:underline;" onclick="vscode.postMessage({type:this.dataset.t,path:this.dataset.path})" data-t="openFile">' + code + '</code>';
       }
       return '<code>' + code + '</code>';
@@ -1460,7 +1470,7 @@ function getWebviewHtml(): string {
     el.className = 'empty-state';
     el.innerHTML = '<div style="font-size:14px; font-weight:600; color:var(--vscode-editor-foreground);">TharunPilot <span style="color:#4ade80; font-size:11px;">TK</span></div>' +
       '<div style="font-size:12px; color:var(--vscode-descriptionForeground);">Lightweight AI coding agent for VS Code &amp; Antigravity IDE. Ask questions, edit files, run commands, or invoke skills.</div>' +
-      '<button class="empty-prompt" onclick="vscode.postMessage({type:\'setApiKey\'})">🔑 Set API Key (NVIDIA, OpenAI, Gemini, Groq, OpenRouter)</button>' +
+      '<button class="empty-prompt" data-t="setApiKey" onclick="vscode.postMessage({type:this.dataset.t})">🔑 Set API Key (NVIDIA, OpenAI, Gemini, Groq, OpenRouter)</button>' +
       '<button class="empty-prompt" onclick="quickPrompt(\\'Explain the current workspace architecture\\')">Explain the current workspace architecture</button>' +
       '<button class="empty-prompt" onclick="quickPrompt(\\'Find and fix any bugs in the active file\\')">Find and fix any bugs in the active file</button>' +
       '<button class="empty-prompt" onclick="document.getElementById(\\'btn-skills\\').click()">Browse &amp; enable Antigravity Skills</button>';
