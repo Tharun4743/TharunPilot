@@ -286,20 +286,28 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
   const convo: ChatMessage[] = [{ role: 'system', content: systemPrompt }, ...params.messages];
   const toolLogs: ToolLog[] = [];
 
-  const isGemini = getProviderBaseUrl(params.apiKey).includes('generativelanguage.googleapis.com');
-  const fallbackModels = isGemini
-    ? [
-        params.model.includes('gemini') ? params.model : 'gemini-2.5-flash',
-        'gemini-2.5-flash',
-        'gemini-2.0-flash'
-      ].filter((v, i, a) => a.indexOf(v) === i)
-    : [
-        params.model,
-        'qwen/qwen4-35b-a3b',
-        'nvidia/nemotron-3.5-lightning-30b-a3b',
-        'z-ai/glm-5.3-flash',
-        'minimaxai/minimax-m3.1-flash'
-      ].filter((v, i, a) => a.indexOf(v) === i);
+  const baseUrl = getProviderBaseUrl(params.apiKey);
+  const fallbackModels = (() => {
+    if (baseUrl.includes('generativelanguage.googleapis.com')) {
+      return [params.model.includes('gemini') ? params.model : 'gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+    }
+    if (baseUrl.includes('openrouter.ai')) {
+      return [params.model.includes('/') ? params.model : 'openai/gpt-4o-mini', 'openai/gpt-4o-mini', 'google/gemini-2.5-flash'];
+    }
+    if (baseUrl.includes('api.groq.com')) {
+      return [params.model.includes('llama') || params.model.includes('mixtral') ? params.model : 'llama-3.3-70b-versatile', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+    }
+    if (baseUrl.includes('api.openai.com')) {
+      return [params.model.startsWith('gpt-') || params.model.startsWith('o') ? params.model : 'gpt-4o-mini', 'gpt-4o-mini', 'gpt-4o'];
+    }
+    return [
+      params.model,
+      'qwen/qwen4-35b-a3b',
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'z-ai/glm-5.3-flash',
+      'minimaxai/minimax-m3.1-flash'
+    ];
+  })().filter((v, i, a) => a.indexOf(v) === i);
 
   for (let step = 0; step < 60; step++) {
     let response: Response | null = null;
