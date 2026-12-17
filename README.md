@@ -1,5 +1,10 @@
 # TharunPilot (`Tharun`)
 
+[![Open VSX Version](https://img.shields.io/open-vsx/v/Tharun4743/tharun?color=2563EB&label=Open%20VSX)](https://open-vsx.org/extension/Tharun4743/tharun)
+[![Open VSX Downloads](https://img.shields.io/open-vsx/dt/Tharun4743/tharun?color=10B981&label=Downloads)](https://open-vsx.org/extension/Tharun4743/tharun)
+[![GitHub Stars](https://img.shields.io/github/stars/Tharun4743/TharunPilot?style=flat&color=0F172A)](https://github.com/Tharun4743/TharunPilot)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE.txt)
+
 **A lightweight, Antigravity-style AI coding agent for VS Code & Antigravity IDE**, supporting multiple LLM providers with streaming tool execution, multimodal image/file attachments, and dynamic `SKILL.md` skill loading.
 
 - **Open VSX:** https://open-vsx.org/extension/Tharun4743/tharun
@@ -48,19 +53,6 @@
 | `Ctrl+Alt+T` | `Cmd+Alt+T` | Open / Focus **Tharun** |
 | `Ctrl+I` | `Cmd+I` | Inline Edit (`vscode.diff`) |
 | `Ctrl+L` | `Cmd+L` | Explain Selection |
-
----
-
-## Configuration
-
-| Setting | Default | Description |
-| :--- | :--- | :--- |
-| `nvidiaAgent.defaultModel` | `"qwen/qwen4-35b-a3b"` | Default model ID |
-| `nvidiaAgent.autocompleteEnabled` | `true` | Enable inline ghost-text autocomplete |
-| `nvidiaAgent.autocompleteModel` | `"qwen/qwen4-35b-a3b"` | Model ID for inline autocomplete |
-| `nvidiaAgent.autoApproveTools` | `true` | Automatically approve `write_file`, `edit_file`, and `run_command` |
-| `nvidiaAgent.temperature` | `0.2` | Sampling temperature (`0` = deterministic, `1` = creative) |
-| `nvidiaAgent.skillsPaths` | `["~/.gemini/config/skills", "~/.agents/skills", "~/.gemini/antigravity/builtin/skills"]` | Directories to scan for `SKILL.md` files |
 
 ---
 
