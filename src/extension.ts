@@ -46,6 +46,8 @@ export function activate(context: vscode.ExtensionContext) {
     await context.workspaceState.update('tharun.activeSessionId', activeSessionId);
   };
   let activeAbort: AbortController | null = null;
+  const sessionAlwaysAllowed = new Set<string>();
+  const pendingApprovals = new Map<string, (ok: boolean) => void>();
   let keyCursor = 0;
   const parseKeys = (raw?: string) => (raw || '').split(/[\r\n,]+/).map((k) => k.trim()).filter(Boolean);
   const turnCheckpoints: Array<{ historyIndex: number; snapshots: Map<string, string | null> }> = [];
@@ -149,6 +151,13 @@ export function activate(context: vscode.ExtensionContext) {
             .filter((f) => !q || f.toLowerCase().includes(q))
             .slice(0, 20);
           webviewView.webview.postMessage({ type: 'fileSearchResults', files });
+        } else if (msg.type === 'approvalResponse') {
+          const resolve = pendingApprovals.get(String(msg.id || ''));
+          if (resolve) {
+            pendingApprovals.delete(String(msg.id || ''));
+            if (msg.always && msg.tool) sessionAlwaysAllowed.add(String(msg.tool));
+            resolve(Boolean(msg.allow));
+          }
         } else if (msg.type === 'openFile') {
           const targetPath = String(msg.path || '');
           const wsRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
@@ -346,13 +355,13 @@ export function activate(context: vscode.ExtensionContext) {
               signal: activeAbort.signal,
               confirmTool: async (name, args) => {
                 const auto = vscode.workspace.getConfiguration('nvidiaAgent').get<boolean>('autoApproveTools', true);
-                if (auto) return true;
-                const choice = await vscode.window.showWarningMessage(
-                  `TK Agent wants to run ${name}(${JSON.stringify(args).slice(0, 80)})`,
-                  'Allow',
-                  'Deny'
-                );
-                return choice === 'Allow';
+                if (auto || sessionAlwaysAllowed.has(name)) return true;
+                const reqId = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6);
+                const risk = name === 'run_command' ? 'high' : (name === 'write_file' || name === 'edit_file' ? 'medium' : 'low');
+                webviewView.webview.postMessage({ type: 'approvalRequest', id: reqId, tool: name, args, risk });
+                return await new Promise<boolean>((resolve) => {
+                  pendingApprovals.set(reqId, resolve);
+                });
               },
               onToken: (chunk) => {
                 webviewView.webview.postMessage({ type: 'token', chunk });
@@ -539,8 +548,8 @@ function getWebviewHtml(): string {
   * { box-sizing: border-box; }
   body {
     font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, sans-serif);
-    color: #E5E5E5;
-    background: #090909;
+    color: var(--vscode-editor-foreground);
+    background: var(--vscode-sideBar-background);
     margin: 0;
     display: flex;
     flex-direction: column;
@@ -613,9 +622,9 @@ function getWebviewHtml(): string {
   .history-drawer { position:fixed; top:0; left:0; bottom:0; width:240px; max-width:82vw; z-index:60; display:none; flex-direction:column; gap:8px; padding:10px; background:#0d0d0d; border-right:1px solid #292929; box-shadow:4px 0 20px rgba(0,0,0,0.6); }
   .history-drawer.open { display:flex; }
   .history-item { display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-radius:4px; cursor:pointer; font-size:12px; color:#A0A0A0; }
-  .history-item:hover, .history-item.active { background:#191919; color:#E5E5E5; }
+  .history-item:hover, .history-item.active { background:var(--vscode-list-hoverBackground); color:var(--vscode-editor-foreground); }
   .empty-state { display:flex; flex-direction:column; gap:10px; padding:20px 12px; color:#A0A0A0; }
-  .empty-prompt { text-align:left; background:#111111; border:1px solid #292929; color:#E5E5E5; padding:7px 10px; border-radius:6px; font-size:12px; cursor:pointer; }
+  .empty-prompt { text-align:left; background:var(--vscode-input-background); border:1px solid var(--vscode-panel-border); color:var(--vscode-editor-foreground); padding:7px 10px; border-radius:6px; font-size:12px; cursor:pointer; }
   .empty-prompt:hover { background:#191919; border-color:#76b900; }
   .pending-bar { display:none; justify-content:space-between; align-items:center; padding:6px 10px; background:#141414; border-top:1px solid #292929; font-size:11px; gap:6px; }
   .pending-bar.active { display:flex; }
@@ -824,7 +833,7 @@ function getWebviewHtml(): string {
   .tool-row pre { margin: 0; padding: 6px 8px; border-top: 1px solid var(--vscode-panel-border); font-family: Consolas, monospace; font-size: 10px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: var(--vscode-descriptionForeground); }
   .input-card { position: relative; border: 1px solid #242424; border-radius: 20px; background: #111111; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
   .input-card:focus-within { border-color: #3a3a3a; }
-  .input-card textarea { border: none !important; background: transparent !important; padding: 2px 0 !important; outline: none; color: #E5E5E5; }
+  .input-card textarea { border: none !important; background: transparent !important; padding: 2px 0 !important; outline: none; color: var(--vscode-editor-foreground); }
   .img-thumb-wrap { position: relative; display: inline-block; width: 44px; height: 44px; }
   .img-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid #292929; display: block; }
   .img-remove-btn { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: #252525; color: #ffffff; border: 1px solid #3a3a3a; font-size: 11px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; padding: 0; }
@@ -837,7 +846,7 @@ function getWebviewHtml(): string {
   .slash-menu { position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 6px; background: var(--vscode-editorWidget-background, #1e1e1e); border: 1px solid var(--vscode-panel-border); border-radius: 8px; padding: 4px; display: none; flex-direction: column; max-height: 180px; overflow-y: auto; z-index: 30; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
   .slash-menu.open { display: flex; }
   .slash-item { padding: 5px 8px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
-  #model-select option, #model-select optgroup { background: #141414; color: #E5E5E5; }
+  #model-select option, #model-select optgroup { background: var(--vscode-dropdown-background, #141414); color: var(--vscode-dropdown-foreground, #E5E5E5); }
   #model-select optgroup { color: #76b900; font-weight: 600; }
   .slash-item:hover, .slash-item.active { background: rgba(118, 185, 0, 0.22); }
   .send-circle { width: 28px; height: 28px; border-radius: 50%; border: none; background: #76b900; color: #090909; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
@@ -950,6 +959,11 @@ function getWebviewHtml(): string {
       <div class="input-actions">
         <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
           <button id="btn-plus" class="code-btn" title="Attach context or image" style="border-radius:50%; width:24px; height:24px; padding:0; font-size:14px; flex-shrink:0; border-color:#292929; color:#A0A0A0;">+</button>
+          <select id="mode-select" title="Agent Mode" style="background:transparent; color:#A0A0A0; border:1px solid #292929; border-radius:4px; font-size:11px; padding:1px 4px; outline:none;">
+            <option value="act">Act</option>
+            <option value="plan">Plan</option>
+            <option value="chat">Chat</option>
+          </select>
           <select id="model-select" style="max-width:180px; background:transparent; color:#A0A0A0; border:none; font-size:11px; padding:2px 4px; outline:none;"></select>
           <span id="usage-pill" style="font-size:11px; color:#777; white-space:nowrap; margin-left:4px;">0 RPM • 0 / 128,000 tok</span>
           <span id="status-hint" style="display:none;"></span>
@@ -1024,8 +1038,8 @@ function getWebviewHtml(): string {
     html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
     html = html.replace(/\\*([^*\\n]+)\\*/g, '<em>$1</em>');
     html = html.replace(/\`([^\`]+)\`/g, (_, code) => {
-      if (/[\\\/]|\.(ts|tsx|js|jsx|json|md|py|css|html|svg|png|yml|yaml|txt)$/i.test(code.trim()) && !code.includes(' ')) {
-        return '<code class="file-link" data-path="' + code.trim() + '" style="cursor:pointer; color:#60a5fa; text-decoration:underline;" onclick="vscode.postMessage({type:\'openFile\',path:this.dataset.path})">' + code + '</code>';
+      if ((code.includes('/') || code.includes('\\\\') || /\\.(ts|tsx|js|jsx|json|md|py|css|html|svg|png|yml|yaml|txt)$/i.test(code.trim())) && !code.includes(' ')) {
+        return '<code class="file-link" data-path="' + code.trim() + '" style="cursor:pointer; color:#60a5fa; text-decoration:underline;" onclick="vscode.postMessage({type:this.dataset.t,path:this.dataset.path})" data-t="openFile">' + code + '</code>';
       }
       return '<code>' + code + '</code>';
     });
@@ -1139,7 +1153,8 @@ function getWebviewHtml(): string {
         };
         modelSelect.innerHTML = '';
         const groups = new Map();
-        m.models.forEach(id => {
+        const listModels = (m.models && m.models.length) ? m.models : [m.model || 'qwen/qwen4-35b-a3b'];
+        listModels.forEach(id => {
           const prefix = id.includes('/') ? id.split('/')[0].toUpperCase() : 'OTHER';
           if (!groups.has(prefix)) groups.set(prefix, []);
           groups.get(prefix).push(id);
@@ -1239,6 +1254,28 @@ function getWebviewHtml(): string {
       }
       streamingText += m.chunk;
       streamingEl.textContent = streamingText;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    } else if (m.type === 'approvalRequest') {
+      const card = document.createElement('div');
+      card.className = 'msg assistant';
+      card.style.cssText = 'border:1px solid #333; background:#141418; padding:10px; border-radius:8px; display:flex; flex-direction:column; gap:8px;';
+      const badge = m.risk === 'high' ? '🔴 High' : (m.risk === 'medium' ? '🟡 Medium' : '🟢 Low');
+      const preview = escapeHtml(JSON.stringify(m.args || {}).slice(0, 140));
+      card.innerHTML = '<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;"><strong>Approve <code>' + escapeHtml(m.tool) + '</code>?</strong><span>' + badge + '</span></div>' +
+        '<div style="font-size:11px; color:#A0A0A0; font-family:monospace; word-break:break-all;">' + preview + '</div>' +
+        '<div style="display:flex; gap:6px;">' +
+        '<button class="code-btn ap-once" style="color:#4ade80; border-color:#22543d;">Allow once</button>' +
+        '<button class="code-btn ap-always" style="color:#60a5fa; border-color:#1e3a8a;">Always allow</button>' +
+        '<button class="code-btn ap-deny" style="color:#f87171; border-color:#7f1d1d;">Deny</button>' +
+        '</div>';
+      const sendResp = (allow, always) => {
+        vscode.postMessage({ type: 'approvalResponse', id: m.id, tool: m.tool, allow, always });
+        card.innerHTML = '<div style="font-size:11px; color:#888;">' + (allow ? (always ? '✓ Always allowed ' : '✓ Allowed ') : '✕ Denied ') + '<code>' + escapeHtml(m.tool) + '</code></div>';
+      };
+      card.querySelector('.ap-once').onclick = () => sendResp(true, false);
+      card.querySelector('.ap-always').onclick = () => sendResp(true, true);
+      card.querySelector('.ap-deny').onclick = () => sendResp(false, false);
+      messagesEl.appendChild(card);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     } else if (m.type === 'sessionTitle') {
       if (m.title) document.getElementById('hdr-title').textContent = m.title;
