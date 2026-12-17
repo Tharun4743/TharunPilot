@@ -316,6 +316,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
       response = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
+          params.onToolCall?.({ tool: `step ${step + 1}`, args: { model: candidateModel }, result: 'Thinking...' });
           requestTimestamps.push(Date.now());
           const baseUrl = getProviderBaseUrl(params.apiKey);
           response = await fetch(`${baseUrl}/chat/completions`, {

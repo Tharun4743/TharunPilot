@@ -358,7 +358,8 @@ export function activate(context: vscode.ExtensionContext) {
             });
             chatHistory.push({ role: 'assistant', content: reply });
             await saveSessions();
-            webviewView.webview.postMessage({ type: 'reply', text: reply, toolLogs, turnIndex, fileChanges });
+            const activeTitle = sessions.find((s) => s.id === activeSessionId)?.title || 'New Chat';
+            webviewView.webview.postMessage({ type: 'reply', text: reply, toolLogs, turnIndex, fileChanges, title: activeTitle });
           } catch (err: any) {
             const message = err.name === 'AbortError' ? 'Stopped.' : err.message;
             webviewView.webview.postMessage({ type: 'error', text: message });
@@ -852,7 +853,7 @@ function getWebviewHtml(): string {
     <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
       <button id="btn-history" class="btn" title="Conversation History" style="background:#111111; border-color:#292929; color:#E5E5E5; padding:3px 6px;">☰</button>
       <svg width="15" height="15" viewBox="0 0 128 128" fill="none" style="flex-shrink:0;"><rect width="128" height="128" rx="28" fill="#141417"/><rect x="4" y="4" width="120" height="120" rx="24" stroke="#76b900" stroke-width="6"/><path d="M26 42H62M44 42V88" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M74 42V88M74 65L98 42M74 65L100 88" stroke="#76b900" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span id="hdr-title" style="font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Tharun: Agent</span>
+      <span id="hdr-title" style="font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">New Chat</span>
       <select id="session-select" style="display:none;"></select>
     </div>
     <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
@@ -1004,7 +1005,12 @@ function getWebviewHtml(): string {
     html = html.replace(/^---+$/gm, '<hr style="border:none; border-top:1px solid #2a2a2e; margin:8px 0;"/>');
     html = html.replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
     html = html.replace(/\\*([^*\\n]+)\\*/g, '<em>$1</em>');
-    html = html.replace(/\`([^\`]+)\`/g, '<code>$1</code>');
+    html = html.replace(/\`([^\`]+)\`/g, (_, code) => {
+      if (/[\\\/]|\.(ts|tsx|js|jsx|json|md|py|css|html|svg|png|yml|yaml|txt)$/i.test(code.trim()) && !code.includes(' ')) {
+        return '<code class="file-link" data-path="' + code.trim() + '" style="cursor:pointer; color:#60a5fa; text-decoration:underline;" onclick="vscode.postMessage({type:\'openFile\',path:this.dataset.path})">' + code + '</code>';
+      }
+      return '<code>' + code + '</code>';
+    });
     html = html.replace(/((?:^\\|.+\\|\\r?\\n?)+)/gm, (tbl) => {
       const rows = tbl.trim().split(/\\r?\\n/).filter(r => r.trim().startsWith('|'));
       if (rows.length < 2 || !/^\\|[\\s:-|]+\\|$/.test(rows[1].trim())) return tbl;
@@ -1185,7 +1191,7 @@ function getWebviewHtml(): string {
     } else if (m.type === 'sessions') {
       allSessions = m.sessions || [];
       const active = allSessions.find(s => s.id === m.activeSessionId);
-      document.getElementById('hdr-title').textContent = active ? active.title : 'Tharun: Agent';
+      document.getElementById('hdr-title').textContent = active ? active.title : 'New Chat';
       renderHistoryDrawer(document.getElementById('history-search').value || '');
       sessionSelect.innerHTML = '';
       allSessions.forEach(s => {
@@ -1217,6 +1223,7 @@ function getWebviewHtml(): string {
       streamingEl.textContent = streamingText;
       messagesEl.scrollTop = messagesEl.scrollHeight;
     } else if (m.type === 'reply') {
+      if (m.title) document.getElementById('hdr-title').textContent = m.title;
       if (streamingEl) { streamingEl.remove(); streamingEl = null; streamingText = ''; }
       const elapsed = turnStartMs ? ((Date.now() - turnStartMs) / 1000).toFixed(0) : null;
       if (activeWorkedEl && activeWorkedSummary) {
@@ -1266,6 +1273,12 @@ function getWebviewHtml(): string {
           rej.className = 'code-btn';
           rej.textContent = 'Reject';
           rej.onclick = () => { vscode.postMessage({ type: 'rejectFileChange', path: fc.path }); row.remove(); };
+          const acc = document.createElement('button');
+          acc.className = 'code-btn';
+          acc.textContent = 'Accept';
+          acc.style.color = '#4ade80';
+          acc.onclick = () => row.remove();
+          rBtns.appendChild(acc);
           rBtns.appendChild(rev);
           rBtns.appendChild(rej);
           row.appendChild(rBtns);
@@ -1328,8 +1341,8 @@ function getWebviewHtml(): string {
   function renderEmptyState() {
     const el = document.createElement('div');
     el.className = 'empty-state';
-    el.innerHTML = '<div style="font-size:14px; font-weight:600; color:#E5E5E5;">Tharun: Agent <span style="color:#76b900; font-size:11px;">TK Labs</span></div>' +
-      '<div style="font-size:12px; color:#A0A0A0;">AI coding agent powered by NVIDIA NIM. Ask questions, edit files, run commands, or invoke skills.</div>' +
+    el.innerHTML = '<div style="font-size:14px; font-weight:600; color:#E5E5E5;">TharunPilot <span style="color:#4ade80; font-size:11px;">TK</span></div>' +
+      '<div style="font-size:12px; color:#A0A0A0;">Lightweight AI coding agent for VS Code &amp; Antigravity IDE. Ask questions, edit files, run commands, or invoke skills.</div>' +
       '<button class="empty-prompt" onclick="quickPrompt(\\'Explain the current workspace architecture\\')">Explain the current workspace architecture</button>' +
       '<button class="empty-prompt" onclick="quickPrompt(\\'Find and fix any bugs in the active file\\')">Find and fix any bugs in the active file</button>' +
       '<button class="empty-prompt" onclick="document.getElementById(\\'btn-skills\\').click()">Browse &amp; enable Antigravity Skills</button>';
