@@ -13,10 +13,11 @@ usageStatusBar.text = '$(pulse) Tharun: 0 RPM | 0 / 128,000 tok';
 usageStatusBar.tooltip = 'Tharun session RPM & token usage';
 usageStatusBar.show();
 
-function updateUsageStatusBar() {
-  const { rpm, promptTokens, completionTokens, totalTokens } = getUsageStats();
-  usageStatusBar.text = `$(pulse) Tharun: ${rpm} RPM | ${totalTokens.toLocaleString()} / 128,000 tok`;
-  usageStatusBar.tooltip = `Requests/min: ${rpm}\nPrompt: ${promptTokens.toLocaleString()} | Completion: ${completionTokens.toLocaleString()} | Total: ${totalTokens.toLocaleString()}`;
+function updateUsageStatusBar(apiKey = '', model = '') {
+  const { rpm, promptTokens, completionTokens, totalTokens, tokenLimit } = getUsageStats(apiKey);
+  const shortModel = model ? model.split('/').pop() : 'Tharun';
+  usageStatusBar.text = `$(pulse) ${shortModel} • ${rpm} RPM • ${totalTokens.toLocaleString()} / ${tokenLimit.toLocaleString()} tok`;
+  usageStatusBar.tooltip = `Model: ${model || 'default'}\nRequests/min: ${rpm}\nPrompt: ${promptTokens.toLocaleString()} | Completion: ${completionTokens.toLocaleString()} | Total: ${totalTokens.toLocaleString()} / ${tokenLimit.toLocaleString()}`;
 }
 
 export function activate(context: vscode.ExtensionContext) {
@@ -140,6 +141,14 @@ export function activate(context: vscode.ExtensionContext) {
             await saveSessions();
             webviewView.webview.postMessage({ type: 'sessions', sessions: sessions.map((x) => ({ id: x.id, title: x.title })), activeSessionId, history: chatHistory });
           }
+        } else if (msg.type === 'searchFiles') {
+          const q = String(msg.query || '').toLowerCase();
+          const uris = await vscode.workspace.findFiles('**/*', '**/{node_modules,.git,out,dist}/**', 100);
+          const files = uris
+            .map((u) => vscode.workspace.asRelativePath(u).replace(/\\/g, '/'))
+            .filter((f) => !q || f.toLowerCase().includes(q))
+            .slice(0, 20);
+          webviewView.webview.postMessage({ type: 'fileSearchResults', files });
         } else if (msg.type === 'openFile') {
           const targetPath = String(msg.path || '');
           const wsRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
@@ -315,6 +324,11 @@ export function activate(context: vscode.ExtensionContext) {
           } else {
             chatHistory.push({ role: 'user', content: userText });
           }
+          await saveSessions();
+          const immediateTitle = sessions.find((s) => s.id === activeSessionId)?.title;
+          if (immediateTitle && immediateTitle !== 'New Chat') {
+            webviewView.webview.postMessage({ type: 'sessionTitle', title: immediateTitle });
+          }
 
           const turnStartIdx = Math.max(0, chatHistory.length - 1);
           lastSnapshots.clear();
@@ -347,8 +361,8 @@ export function activate(context: vscode.ExtensionContext) {
                 webviewView.webview.postMessage({ type: 'toolLog', log });
               }
             });
-            updateUsageStatusBar();
-            webviewView.webview.postMessage({ type: 'usageStats', ...getUsageStats() });
+            updateUsageStatusBar(apiKey, currentModel);
+            webviewView.webview.postMessage({ type: 'usageStats', ...getUsageStats(apiKey) });
             turnCheckpoints.push({ historyIndex: turnStartIdx, snapshots: new Map(lastSnapshots) });
             const turnIndex = turnCheckpoints.length - 1;
             const fileChanges = Array.from(lastSnapshots.entries()).map(([filePath, prev]) => {
@@ -903,6 +917,7 @@ function getWebviewHtml(): string {
   </div>
 
   <div id="messages" class="messages"></div>
+  <button id="jump-latest" style="display:none; position:fixed; bottom:110px; right:18px; z-index:40; background:#1f1f24; color:#e5e5e5; border:1px solid #333; border-radius:999px; padding:4px 10px; font-size:11px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">↓ Latest</button>
   <div id="thinking" class="thinking">
     <div class="dot-pulse"><span></span><span></span><span></span></div>
     <span id="thinking-label">Working... 0.0s</span>
@@ -1225,6 +1240,8 @@ function getWebviewHtml(): string {
       streamingText += m.chunk;
       streamingEl.textContent = streamingText;
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    } else if (m.type === 'sessionTitle') {
+      if (m.title) document.getElementById('hdr-title').textContent = m.title;
     } else if (m.type === 'reply') {
       if (m.title) document.getElementById('hdr-title').textContent = m.title;
       if (streamingEl) { streamingEl.remove(); streamingEl = null; streamingText = ''; }
@@ -1311,7 +1328,7 @@ function getWebviewHtml(): string {
       setBusy(false);
     } else if (m.type === 'usageStats') {
       const up = document.getElementById('usage-pill');
-      if (up) up.textContent = (m.rpm || 0) + ' RPM • ' + Number(m.totalTokens || 0).toLocaleString() + ' / 128,000 tok';
+      if (up) up.textContent = (m.rpm || 0) + ' RPM • ' + Number(m.totalTokens || 0).toLocaleString() + ' / ' + Number(m.tokenLimit || 128000).toLocaleString() + ' tok';
     } else if (m.type === 'apiKeyStatus') {
       document.getElementById('key-status-badge').textContent = m.ok ? (m.masked || 'Configured') : 'Not configured';
       document.getElementById('key-status-badge').style.color = m.ok ? '#76b900' : '#f28b82';
@@ -1500,7 +1517,18 @@ function getWebviewHtml(): string {
     });
     slashMenuEl.classList.add('open');
   }
+  const promptHistory = [];
+  let historyIdx = -1;
+  const jumpBtn = document.getElementById('jump-latest');
+  messagesEl.addEventListener('scroll', () => {
+    const dist = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+    jumpBtn.style.display = dist > 80 ? 'block' : 'none';
+  });
+  jumpBtn.onclick = () => { messagesEl.scrollTop = messagesEl.scrollHeight; jumpBtn.style.display = 'none'; };
+
   inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 160) + 'px';
     const slashM = inputEl.value.match(/(?:^|\\s)(\\/\\S*)$/);
     const atM = inputEl.value.match(/(?:^|\\s)(@\\S*)$/);
     if (slashM) {
@@ -1598,6 +1626,18 @@ function getWebviewHtml(): string {
   }
   sendBtn.onclick = send;
   inputEl.onkeydown = (e) => {
+    if (e.key === 'ArrowUp' && inputEl.selectionStart === 0 && promptHistory.length > 0) {
+      e.preventDefault();
+      if (historyIdx < promptHistory.length - 1) historyIdx++;
+      inputEl.value = promptHistory[promptHistory.length - 1 - historyIdx];
+      return;
+    }
+    if (e.key === 'ArrowDown' && historyIdx >= 0 && inputEl.selectionStart === inputEl.value.length) {
+      e.preventDefault();
+      historyIdx--;
+      inputEl.value = historyIdx >= 0 ? promptHistory[promptHistory.length - 1 - historyIdx] : '';
+      return;
+    }
     if (slashMenuEl.classList.contains('open')) {
       const items = Array.from(slashMenuEl.querySelectorAll('.slash-item'));
       let idx = items.findIndex(el => el.classList.contains('active'));

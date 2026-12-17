@@ -232,7 +232,15 @@ export async function fetchNvidiaModels(apiKey: string): Promise<string[]> {
 const requestTimestamps: number[] = [];
 const sessionTokens = { prompt: 0, completion: 0, total: 0 };
 
-export function getUsageStats() {
+export function getProviderTokenLimit(apiKey: string): number {
+  const k = (apiKey || '').trim();
+  if (k.startsWith('AIza') || k.startsWith('AQ.')) return 1_000_000;
+  if (k.startsWith('sk-or-')) return 200_000;
+  if (k.startsWith('gsk_')) return 131_072;
+  return 128_000;
+}
+
+export function getUsageStats(apiKey = '') {
   const cutoff = Date.now() - 60_000;
   while (requestTimestamps.length > 0 && requestTimestamps[0] < cutoff) {
     requestTimestamps.shift();
@@ -241,7 +249,8 @@ export function getUsageStats() {
     rpm: requestTimestamps.length,
     promptTokens: sessionTokens.prompt,
     completionTokens: sessionTokens.completion,
-    totalTokens: sessionTokens.total
+    totalTokens: sessionTokens.total,
+    tokenLimit: getProviderTokenLimit(apiKey)
   };
 }
 
