@@ -935,7 +935,7 @@ function getWebviewHtml(): string {
     <div id="skills-list" class="skills-list"></div>
   </div>
 
-  <div id="messages" class="messages"></div>
+  <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Chat messages"></div>
   <button id="jump-latest" style="display:none; position:fixed; bottom:110px; right:18px; z-index:40; background:#1f1f24; color:#e5e5e5; border:1px solid #333; border-radius:999px; padding:4px 10px; font-size:11px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.4);">↓ Latest</button>
   <div id="thinking" class="thinking">
     <div class="dot-pulse"><span></span><span></span><span></span></div>
@@ -1427,8 +1427,9 @@ function getWebviewHtml(): string {
   function renderEmptyState() {
     const el = document.createElement('div');
     el.className = 'empty-state';
-    el.innerHTML = '<div style="font-size:14px; font-weight:600; color:#E5E5E5;">TharunPilot <span style="color:#4ade80; font-size:11px;">TK</span></div>' +
-      '<div style="font-size:12px; color:#A0A0A0;">Lightweight AI coding agent for VS Code &amp; Antigravity IDE. Ask questions, edit files, run commands, or invoke skills.</div>' +
+    el.innerHTML = '<div style="font-size:14px; font-weight:600; color:var(--vscode-editor-foreground);">TharunPilot <span style="color:#4ade80; font-size:11px;">TK</span></div>' +
+      '<div style="font-size:12px; color:var(--vscode-descriptionForeground);">Lightweight AI coding agent for VS Code &amp; Antigravity IDE. Ask questions, edit files, run commands, or invoke skills.</div>' +
+      '<button class="empty-prompt" onclick="vscode.postMessage({type:\'setApiKey\'})">🔑 Set API Key (NVIDIA, OpenAI, Gemini, Groq, OpenRouter)</button>' +
       '<button class="empty-prompt" onclick="quickPrompt(\\'Explain the current workspace architecture\\')">Explain the current workspace architecture</button>' +
       '<button class="empty-prompt" onclick="quickPrompt(\\'Find and fix any bugs in the active file\\')">Find and fix any bugs in the active file</button>' +
       '<button class="empty-prompt" onclick="document.getElementById(\\'btn-skills\\').click()">Browse &amp; enable Antigravity Skills</button>';
