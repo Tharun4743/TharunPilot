@@ -2,7 +2,7 @@
     "name":  "tharun",
     "displayName":  "Tharun",
     "description":  "Powerful AI coding agent for VS Code \u0026 Antigravity supporting any OpenAI-compatible API and your configured Antigravity skills.",
-    "version":  "1.0.10",
+    "version":  "1.0.15",
     "pricing":  "Free",
     "sponsor":  {
                     "url":  "https://github.com/sponsors/Tharun4743"
@@ -23,7 +23,6 @@
                        "Other"
                    ],
     "activationEvents":  [
-                             "onView:nvidiaAgent.chatView",
                              "onStartupFinished"
                          ],
     "main":  "./out/extension.js",
@@ -33,7 +32,7 @@
                                                                     {
                                                                         "id":  "nvidia-agent-sidebar",
                                                                         "title":  "Tharun",
-                                                                        "icon":  "$(sparkle)"
+                                                                        "icon":  "media/icon.svg"
                                                                     }
                                                                 ]
                                             },
@@ -42,22 +41,23 @@
                                                                    {
                                                                        "type":  "webview",
                                                                        "id":  "nvidiaAgent.chatView",
-                                                                       "name":  "Agent"
+                                                                       "name":  "Agent",
+                                                                       "icon":  "media/icon.svg"
                                                                    }
                                                                ]
                                   },
                         "commands":  [
                                          {
                                              "command":  "nvidiaAgent.setApiKey",
-                                             "title":  "NVIDIA Agent: Set API Key"
+                                             "title":  "Tharun: Set API Key"
                                          },
                                          {
                                              "command":  "nvidiaAgent.selectModel",
-                                             "title":  "NVIDIA Agent: Select Model"
+                                             "title":  "Tharun: Select Model"
                                          },
                                          {
                                              "command":  "nvidiaAgent.refreshSkills",
-                                             "title":  "NVIDIA Agent: Refresh Antigravity Skills"
+                                             "title":  "Tharun: Refresh Antigravity Skills"
                                          },
                                          {
                                              "command":  "nvidiaAgent.explainSelection",
@@ -114,10 +114,15 @@
                                                 "key":  "ctrl+i",
                                                 "mac":  "cmd+i",
                                                 "when":  "editorTextFocus"
+                                            },
+                                            {
+                                                "command":  "nvidiaAgent.chatView.focus",
+                                                "key":  "ctrl+alt+t",
+                                                "mac":  "cmd+alt+t"
                                             }
                                         ],
                         "configuration":  {
-                                              "title":  "NVIDIA Agent",
+                                              "title":  "Tharun",
                                               "properties":  {
                                                                  "nvidiaAgent.defaultModel":  {
                                                                                                   "type":  "string",

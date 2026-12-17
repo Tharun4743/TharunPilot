@@ -8,7 +8,7 @@ const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
-  content: string | null;
+  content: string | any[] | null;
   tool_calls?: any[];
   tool_call_id?: string;
 }
@@ -220,6 +220,7 @@ export async function fetchNvidiaModels(apiKey: string): Promise<string[]> {
 
 export async function runAgentTurn(params: {
   apiKey: string;
+  apiKeys?: string[];
   model: string;
   workspaceRoot?: string;
   activeFile?: string;

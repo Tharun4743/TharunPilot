@@ -34,6 +34,29 @@ export async function resolveContextMention(query: string, workspaceRoot?: strin
     }
   }
 
+  if (q.startsWith('@terminal')) {
+    const term = vscode.window.activeTerminal;
+    if (!term) return { name: '@terminal', text: 'No active terminal found.' };
+    try {
+      await vscode.commands.executeCommand('workbench.action.terminal.copySelection');
+      const clip = (await vscode.env.clipboard.readText()).trim();
+      return {
+        name: `@terminal (${term.name})`,
+        text: clip ? clip.slice(0, 8000) : 'No terminal text selected. Select text in the terminal or copy it first.'
+      };
+    } catch {
+      return { name: '@terminal', text: 'Unable to read terminal selection.' };
+    }
+  }
+
+  if (q.startsWith('@output')) {
+    const clip = (await vscode.env.clipboard.readText()).trim();
+    return {
+      name: '@output',
+      text: clip ? clip.slice(0, 8000) : 'Clipboard is empty. Copy text from the Output panel first.'
+    };
+  }
+
   if (q.startsWith('@file ') && workspaceRoot) {
     const rel = q.slice(6).trim();
     const full = path.resolve(workspaceRoot, rel);
