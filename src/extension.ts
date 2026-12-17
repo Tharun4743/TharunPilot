@@ -756,6 +756,8 @@ function getWebviewHtml(): string {
   .msg.assistant li {
     margin: 3px 0;
   }
+  .blink-caret { display: inline-block; animation: blinkCaret 1s steps(2, start) infinite; color: #4ade80; margin-left: 2px; }
+  @keyframes blinkCaret { to { visibility: hidden; } }
   .code-wrap {
     margin: 8px 0;
     border: 1px solid var(--vscode-panel-border);
@@ -1214,9 +1216,11 @@ function getWebviewHtml(): string {
       const det = document.createElement('details');
       det.className = 'tool-row';
       const sum = document.createElement('summary');
-      sum.textContent = (t === 'edit_file' || t === 'write_file' ? 'Edited ' + (a.path || 'file') : 'Ran ' + t) + ' ▸';
+      const icon = t === 'read_file' ? '📄' : (t === 'edit_file' || t === 'write_file' ? '✏️' : (t === 'run_command' ? '💻' : (t === 'grep_search' || t === 'list_files' ? '🔍' : '⚡')));
+      const label = t === 'edit_file' || t === 'write_file' ? 'Edited ' + (a.path || 'file') : (t === 'read_file' ? 'Read ' + (a.path || 'file') : (t === 'run_command' ? 'Ran ' + String(a.command || '').slice(0, 36) : (t === 'grep_search' || t === 'list_files' ? 'Searched ' + (a.query || a.path || 'workspace') : t)));
+      sum.textContent = icon + ' ' + label + ' ▸';
       const pre = document.createElement('pre');
-      pre.textContent = JSON.stringify(a, null, 2);
+      pre.textContent = m.log.result ? String(m.log.result) : JSON.stringify(a, null, 2);
       det.appendChild(sum);
       det.appendChild(pre);
       (activeWorkedList || messagesEl).appendChild(det);
@@ -1253,8 +1257,9 @@ function getWebviewHtml(): string {
         messagesEl.appendChild(streamingEl);
       }
       streamingText += m.chunk;
-      streamingEl.textContent = streamingText;
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      const nearBottom = (messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight) < 120;
+      streamingEl.innerHTML = formatText(streamingText) + '<span class="blink-caret">▍</span>';
+      if (nearBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
     } else if (m.type === 'approvalRequest') {
       const card = document.createElement('div');
       card.className = 'msg assistant';
