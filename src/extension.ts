@@ -6,6 +6,8 @@ import { fetchNvidiaModels, runAgentTurn, ChatMessage, lastSnapshots, getUsageSt
 import { registerInlineAutocomplete } from './autocomplete';
 import { registerInlineEdit } from './inlineEdit';
 import { resolveContextMention } from './contextProviders';
+import { semanticSearch } from './indexer';
+import { runPlannedWorkflow } from './orchestrator';
 
 const SECRET_KEY = 'tharun.apiKey';
 const usageStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
@@ -330,6 +332,17 @@ export function activate(context: vscode.ExtensionContext) {
             const resolved = await resolveContextMention(mentionMatch[0], workspaceRoot);
             if (resolved) userText += `\n\n[Context ${resolved.name}]:\n\`\`\`\n${resolved.text}\n\`\`\``;
           }
+          if (userText.includes('@codebase') && workspaceRoot) {
+            try {
+              const keysForSearch = parseKeys(await context.secrets.get(SECRET_KEY));
+              if (keysForSearch[0]) {
+                const hits = await semanticSearch(keysForSearch[0], workspaceRoot, userText.replace(/@codebase/g, '').trim() || 'architecture', 5);
+                if (hits.length > 0) {
+                  userText += '\n\n[Context @codebase]:\n' + hits.map((h) => `// ${h.file}:${h.startLine}\n${h.text}`).join('\n---\n');
+                }
+              }
+            } catch { }
+          }
           const images: string[] = Array.isArray(msg.images) ? msg.images : [];
           if (images.length > 0) {
             const contentParts: any[] = [];
@@ -351,7 +364,24 @@ export function activate(context: vscode.ExtensionContext) {
           lastSnapshots.clear();
           activeAbort = new AbortController();
           try {
-            const { reply, toolLogs } = await runAgentTurn({
+            const { reply, toolLogs } = msg.mode === 'review'
+              ? await (async () => {
+                  const res = await runPlannedWorkflow({
+                    apiKey,
+                    model: currentModel,
+                    workspaceRoot,
+                    activeSkills,
+                    goal: typeof chatHistory[chatHistory.length - 1]?.content === 'string'
+                      ? (chatHistory[chatHistory.length - 1].content as string)
+                      : 'Review and improve the workspace',
+                    signal: activeAbort.signal,
+                    onStage: (stage, status) => {
+                      webviewView.webview.postMessage({ type: 'token', chunk: `\n\n**[${stage}]** ${status}\n` });
+                    }
+                  });
+                  return { reply: `### Plan\n${res.plan}\n\n### Implementation\n${res.implementation}\n\n### Review\n${res.review}`, toolLogs: [] };
+                })()
+              : await runAgentTurn({
               apiKey,
               apiKeys: keys,
               model: currentModel,
@@ -972,6 +1002,7 @@ function getWebviewHtml(): string {
           <select id="mode-select" title="Agent Mode" style="background:transparent; color:#A0A0A0; border:1px solid #292929; border-radius:4px; font-size:11px; padding:1px 4px; outline:none;">
             <option value="act">Act</option>
             <option value="plan">Plan</option>
+            <option value="review">Review</option>
             <option value="chat">Chat</option>
           </select>
           <select id="model-select" style="max-width:180px; background:transparent; color:#A0A0A0; border:none; font-size:11px; padding:2px 4px; outline:none;"></select>
