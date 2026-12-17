@@ -10,6 +10,7 @@
 
 **A lightweight, Antigravity-style AI coding agent for VS Code & Antigravity IDE**, supporting multiple LLM providers with streaming tool execution, multimodal image/file attachments, and dynamic `SKILL.md` skill loading.
 
+- **VS Code Marketplace:** https://marketplace.visualstudio.com/items?itemName=Tharun4743.tharun
 - **Open VSX:** https://open-vsx.org/extension/Tharun4743/tharun
 - **Repository:** https://github.com/Tharun4743/TharunPilot
 
@@ -62,7 +63,7 @@
 ## Support & Feedback
 
 - ⭐ **Star the repo** on [GitHub](https://github.com/Tharun4743/TharunPilot) if TharunPilot helps your workflow
-- 📝 **Leave a review** on [Open VSX](https://open-vsx.org/extension/Tharun4743/tharun)
+- 📝 **Leave a review** on [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Tharun4743.tharun) or [Open VSX](https://open-vsx.org/extension/Tharun4743/tharun)
 - 🐛 **Report bugs or request features** in [GitHub Issues](https://github.com/Tharun4743/TharunPilot/issues)
 - 💖 **Sponsor** at [GitHub Sponsors](https://github.com/sponsors/Tharun4743)
 
