@@ -20,14 +20,15 @@
 
 TharunPilot integrates directly into the VS Code / Antigravity Activity Bar as a dedicated Webview sidebar paired with editor-level inline completions, diff previews, diagnostics Quick Fixes, and SCM commit generation:
 
-```mermaid
-flowchart LR
-    UI["VS Code Webview & Editor Hooks<br/>(Chat, Ctrl+I Diff, Ghost Text, SCM)"] --> Core["Agent Loop & Orchestrator<br/>(src/agent.ts, src/orchestrator.ts)"]
-    Core --> Skills["Antigravity SKILL.md Loader<br/>& Project Rules (.tkagentrules / .cursorrules)"]
-    Core --> Context["Context Providers<br/>(@file, @folder, @git, @web, Diagnostics)"]
-    Core --> Tools["Sandboxed Workspace Tools<br/>(File I/O, grep_search, Daemon Terminal, 1-Click Undo)"]
-    Core --> LLM["NVIDIA NIM & OpenAI-Compatible APIs<br/>(Streaming SSE + Embeddings Indexer)"]
-    Core --> MCP["Stdio JSON-RPC MCP Client<br/>(src/mcpClient.ts)"]
+```text
+VS Code / Antigravity IDE (Webview, Ghost Text, Ctrl+I Diff, SCM)
+   └──► Extension Host (src/extension.ts)
+           └──► Agent Loop & Orchestrator (src/agent.ts, src/orchestrator.ts)
+                   ├──► Context & Rules (src/contextProviders.ts, src/skillsLoader.ts)
+                   ├──► Sandboxed Tools & Terminal (src/terminalManager.ts, src/security.ts)
+                   ├──► Semantic Indexer & Test Runner (src/indexer.ts, src/testRunner.ts)
+                   ├──► Multi-Provider SSE & Embeddings (src/providers.ts)
+                   └──► Stdio JSON-RPC 2.0 MCP Client (src/mcpClient.ts)
 ```
 
 ---
