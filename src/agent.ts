@@ -284,7 +284,7 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
     'minimaxai/minimax-m3.1-flash'
   ].filter((v, i, a) => a.indexOf(v) === i);
 
-  for (let step = 0; step < 30; step++) {
+  for (let step = 0; step < 60; step++) {
     let response: Response | null = null;
     let lastErr: any = null;
     for (const candidateModel of fallbackModels) {

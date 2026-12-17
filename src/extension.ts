@@ -320,6 +320,7 @@ export function activate(context: vscode.ExtensionContext) {
               }
             });
             updateUsageStatusBar();
+            webviewView.webview.postMessage({ type: 'usageStats', ...getUsageStats() });
             turnCheckpoints.push({ historyIndex: turnStartIdx, snapshots: new Map(lastSnapshots) });
             const turnIndex = turnCheckpoints.length - 1;
             const fileChanges = Array.from(lastSnapshots.entries()).map(([filePath, prev]) => {
@@ -864,6 +865,7 @@ function getWebviewHtml(): string {
         <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
           <button id="btn-plus" class="code-btn" title="Attach context or image" style="border-radius:50%; width:24px; height:24px; padding:0; font-size:14px; flex-shrink:0; border-color:#292929; color:#A0A0A0;">+</button>
           <select id="model-select" style="max-width:180px; background:transparent; color:#A0A0A0; border:none; font-size:11px; padding:2px 4px; outline:none;"></select>
+          <span id="usage-pill" style="font-size:11px; color:#777; white-space:nowrap; margin-left:4px;">0 RPM • 0 tok</span>
           <span id="status-hint" style="display:none;"></span>
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
@@ -1208,6 +1210,9 @@ function getWebviewHtml(): string {
         messagesEl.appendChild(undoBar);
       }
       setBusy(false);
+    } else if (m.type === 'usageStats') {
+      const up = document.getElementById('usage-pill');
+      if (up) up.textContent = (m.rpm || 0) + ' RPM • ' + Number(m.totalTokens || 0).toLocaleString() + ' tok';
     } else if (m.type === 'apiKeyStatus') {
       document.getElementById('key-status-badge').textContent = m.ok ? (m.masked || 'Configured') : 'Not configured';
       document.getElementById('key-status-badge').style.color = m.ok ? '#76b900' : '#f28b82';
