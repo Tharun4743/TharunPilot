@@ -10,7 +10,7 @@ export function getProviderBaseUrl(apiKey: string): string {
   const k = (apiKey || '').trim();
   if (k.startsWith('sk-or-')) return 'https://openrouter.ai/api/v1';
   if (k.startsWith('gsk_')) return 'https://api.groq.com/openai/v1';
-  if (k.startsWith('AIza')) return 'https://generativelanguage.googleapis.com/v1beta/openai';
+  if (k.startsWith('AIza') || k.startsWith('AQ.')) return 'https://generativelanguage.googleapis.com/v1beta/openai';
   if (k.startsWith('sk-')) return 'https://api.openai.com/v1';
   return NVIDIA_BASE_URL;
 }
