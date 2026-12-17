@@ -1,4 +1,7 @@
-# TharunPilot (`Tharun`)
+<div align="center">
+  <img src="media/icon.png" alt="TharunPilot Icon" width="72" />
+  <h1>TharunPilot (Tharun)</h1>
+</div>
 
 [![Open VSX Version](https://img.shields.io/open-vsx/v/Tharun4743/tharun?color=2563EB&label=Open%20VSX)](https://open-vsx.org/extension/Tharun4743/tharun)
 [![Open VSX Downloads](https://img.shields.io/open-vsx/dt/Tharun4743/tharun?color=10B981&label=Downloads)](https://open-vsx.org/extension/Tharun4743/tharun)
@@ -53,6 +56,15 @@
 | `Ctrl+Alt+T` | `Cmd+Alt+T` | Open / Focus **Tharun** |
 | `Ctrl+I` | `Cmd+I` | Inline Edit (`vscode.diff`) |
 | `Ctrl+L` | `Cmd+L` | Explain Selection |
+
+---
+
+## Support & Feedback
+
+- ⭐ **Star the repo** on [GitHub](https://github.com/Tharun4743/TharunPilot) if TharunPilot helps your workflow
+- 📝 **Leave a review** on [Open VSX](https://open-vsx.org/extension/Tharun4743/tharun)
+- 🐛 **Report bugs or request features** in [GitHub Issues](https://github.com/Tharun4743/TharunPilot/issues)
+- 💖 **Sponsor** at [GitHub Sponsors](https://github.com/sponsors/Tharun4743)
 
 ---
 
