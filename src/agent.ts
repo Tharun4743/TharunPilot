@@ -6,6 +6,15 @@ import { startCommand, listTasks, getTaskStatus, sendTaskInput, killTask } from 
 
 const NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 
+export function getProviderBaseUrl(apiKey: string): string {
+  const k = (apiKey || '').trim();
+  if (k.startsWith('sk-or-')) return 'https://openrouter.ai/api/v1';
+  if (k.startsWith('gsk_')) return 'https://api.groq.com/openai/v1';
+  if (k.startsWith('AIza')) return 'https://generativelanguage.googleapis.com/v1beta/openai';
+  if (k.startsWith('sk-')) return 'https://api.openai.com/v1';
+  return NVIDIA_BASE_URL;
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string | any[] | null;
@@ -196,7 +205,8 @@ async function executeTool(name: string, args: any, workspaceRoot: string): Prom
 }
 
 export async function fetchNvidiaModels(apiKey: string): Promise<string[]> {
-  const res = await fetch(`${NVIDIA_BASE_URL}/models`, {
+  const baseUrl = getProviderBaseUrl(apiKey);
+  const res = await fetch(`${baseUrl}/models`, {
     headers: { Authorization: `Bearer ${apiKey}` }
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -292,7 +302,8 @@ ${params.activeFile ? `Currently open file: ${params.activeFile}` : ''}${project
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           requestTimestamps.push(Date.now());
-          response = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
+          const baseUrl = getProviderBaseUrl(params.apiKey);
+          response = await fetch(`${baseUrl}/chat/completions`, {
             method: 'POST',
             signal: params.signal,
             headers: {
